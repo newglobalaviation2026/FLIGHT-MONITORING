@@ -334,16 +334,32 @@
                         <div class="xl:col-span-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col">
                             <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
                                 <div>
-                                    <h3 class="text-base font-bold text-slate-900 dark:text-white">Daftar Penerbangan Aktif</h3>
-                                    <p class="text-xs text-slate-500 dark:text-slate-400">Kontrol status penerbangan dari Pre-Flight hingga Landed</p>
+                                    <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                        Daftar Penerbangan Aktif
+                                        <span id="adsb-sync-pill" class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                            AUTO ADS-B
+                                        </span>
+                                    </h3>
+                                    <p id="adsb-sync-status" class="text-xs text-slate-500 dark:text-slate-400">Auto-Sync ADS-B aktif • Memantau status otomatis per 15 dtk</p>
                                 </div>
-                                <div class="flex items-center gap-2">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button id="btn-toggle-autosync" onclick="toggleAdsbAutoSync()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors">
+                                        <i class="fa-solid fa-satellite-dish"></i>
+                                        <span id="text-toggle-autosync">Auto-Sync: ON</span>
+                                    </button>
+                                    <button id="btn-manual-sync" onclick="syncAdsbStatuses(true)" title="Sinkronisasi ADS-B Sekarang" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors">
+                                        <i id="icon-manual-sync" class="fa-solid fa-arrows-rotate text-xs"></i>
+                                    </button>
                                     <select id="filter-active-status" onchange="renderAll()" class="text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500">
                                         <option value="ALL">Semua Status Aktif</option>
                                         <option value="Pre-Flight">Pre-Flight</option>
                                         <option value="Taxiing">Taxiing</option>
+                                        <option value="Takeoff">Takeoff</option>
+                                        <option value="Cruising">Cruising</option>
                                         <option value="Airborne">Airborne</option>
                                         <option value="Approach">Approach</option>
+                                        <option value="Emergency">Emergency</option>
                                     </select>
                                 </div>
                             </div>
@@ -501,7 +517,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Armada Pesawat *</label>
-                        <select id="input-aircraft" required class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                        <select id="input-aircraft" onchange="handleAircraftSelectChange()" required class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
                             <!-- Populated dynamically -->
                         </select>
                     </div>
@@ -510,6 +526,18 @@
                         <select id="input-instructor" required class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
                             <!-- Populated dynamically -->
                         </select>
+                    </div>
+                </div>
+
+                <!-- Optional Custom Registration & ICAO24 Hex for Live ADS-B Auto-Sync -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200/70 dark:border-sky-800/50">
+                    <div>
+                        <label class="block text-xs font-semibold text-sky-800 dark:text-sky-300 mb-1">Registrasi Custom ADS-B (Opsional)</label>
+                        <input type="text" id="input-custom-reg" placeholder="Contoh: PK-GIA / PK-LKP (isi jika tidak di daftar)" class="w-full px-3 py-2 text-xs font-mono uppercase rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-sky-800 dark:text-sky-300 mb-1">ICAO24 Hex Transponder (Opsional)</label>
+                        <input type="text" id="input-icao24" maxlength="6" placeholder="Contoh: 8A0123 (lebih akurat untuk ADS-B)" class="w-full px-3 py-2 text-xs font-mono uppercase rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
                     </div>
                 </div>
 
@@ -798,7 +826,12 @@
             briefTextCache: '',
             radarCenter: 'WIRR',
             mapStyle: 'standard', // 'standard' atau 'satellite'
-            isRadarFullscreen: false
+            isRadarFullscreen: false,
+            adsbAutoSync: true,
+            adsbSyncTimer: null,
+            adsbSyncing: false,
+            adsbLastSync: '',
+            adsbMatchedCount: 0
         };
 
         // Koordinat bandara pusat radar (Lat, Lon)
@@ -808,7 +841,7 @@
             WIII: { name: 'WIII (Soetta)', lat: -6.1256, lon: 106.6558 }
         };
 
-        const ACTIVE_STATUSES = ['Pre-Flight', 'Taxiing', 'Airborne', 'Approach'];
+        const ACTIVE_STATUSES = ['Pre-Flight', 'Taxiing', 'Takeoff', 'Cruising', 'Airborne', 'Approach', 'Emergency'];
         const PLAN_STATUSES = ['Scheduled', 'Approved', 'Delayed'];
 
         // Muat data dari localStorage atau gunakan data bawaan
@@ -1086,20 +1119,293 @@
         }
 
         // ==========================================
+        // 3B. AUTO-SYNC STATUS VIA LIVE ADS-B API
+        // ==========================================
+        function normalizeReg(reg) {
+            return String(reg || '').trim().toUpperCase().replace(/\s+/g, '');
+        }
+
+        // Fetch JSON dengan fallback CORS proxy otomatis (untuk GitHub Pages)
+        async function fetchAdsbJsonWithFallback(urls) {
+            for (const url of urls) {
+                try {
+                    const controller = new AbortController();
+                    const timeout = setTimeout(() => controller.abort(), 7000);
+                    const res = await fetch(url, { signal: controller.signal });
+                    clearTimeout(timeout);
+                    if (!res.ok) continue;
+                    const data = await res.json();
+                    if (data && Array.isArray(data.ac)) return data.ac;
+                } catch (e) {
+                    // Lanjut ke endpoint fallback berikutnya
+                }
+            }
+            return null;
+        }
+
+        // Klasifikasi fase penerbangan otomatis dari telemetri ADS-B
+        function classifyFlightPhase(ac, prevStatus) {
+            const squawk = String(ac.squawk || '').trim();
+            if (squawk === '7700' || squawk === '7600' || squawk === '7500') {
+                return { status: 'Emergency', progress: 100 };
+            }
+
+            const rawAlt = ac.alt_baro ?? ac.alt_geom;
+            const isGround = rawAlt === 'ground' || ac.onground === true;
+            const altFt = typeof rawAlt === 'number' ? rawAlt : (isGround ? 0 : null);
+            const gsKt = typeof ac.gs === 'number' ? ac.gs : 0;
+            const vrate = typeof ac.baro_rate === 'number'
+                ? ac.baro_rate
+                : (typeof ac.geom_rate === 'number' ? ac.geom_rate : 0);
+
+            const wasAirborne = ['Takeoff', 'Cruising', 'Airborne', 'Approach'].includes(prevStatus);
+
+            // Di darat (Ground)
+            if (isGround || (altFt !== null && altFt < 300 && gsKt < 45)) {
+                if (wasAirborne && gsKt < 30) {
+                    return { status: 'Landed', progress: 100 };
+                }
+                if (gsKt >= 5) {
+                    return { status: 'Taxiing', progress: 15 };
+                }
+                return { status: prevStatus === 'Taxiing' ? 'Taxiing' : 'Pre-Flight', progress: prevStatus === 'Taxiing' ? 15 : 5 };
+            }
+
+            // Di udara (Airborne)
+            if (vrate > 350 && (altFt === null || altFt < 4000)) {
+                return { status: 'Takeoff', progress: 30 };
+            }
+            if (vrate < -300 && (altFt === null || altFt < 4000)) {
+                return { status: 'Approach', progress: 85 };
+            }
+            return { status: 'Cruising', progress: 60 };
+        }
+
+        function updateAutoSyncUI() {
+            const btn = document.getElementById('btn-toggle-autosync');
+            const text = document.getElementById('text-toggle-autosync');
+            const pill = document.getElementById('adsb-sync-pill');
+            const statusEl = document.getElementById('adsb-sync-status');
+
+            if (btn && text) {
+                if (state.adsbAutoSync) {
+                    btn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors';
+                    text.textContent = 'Auto-Sync: ON';
+                } else {
+                    btn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-colors';
+                    text.textContent = 'Auto-Sync: OFF';
+                }
+            }
+
+            if (pill) {
+                pill.classList.toggle('hidden', !state.adsbAutoSync);
+                pill.classList.toggle('sm:inline-flex', state.adsbAutoSync);
+            }
+
+            if (statusEl) {
+                if (!state.adsbAutoSync) {
+                    statusEl.textContent = 'Auto-Sync ADS-B nonaktif • Kontrol status secara manual';
+                } else if (state.adsbLastSync) {
+                    statusEl.textContent = `Auto-Sync ADS-B aktif • Terdeteksi ${state.adsbMatchedCount} pesawat • Update ${state.adsbLastSync} WIB`;
+                } else {
+                    statusEl.textContent = 'Auto-Sync ADS-B aktif • Memantau sinyal transponder per 15 dtk';
+                }
+            }
+        }
+
+        function toggleAdsbAutoSync() {
+            state.adsbAutoSync = !state.adsbAutoSync;
+            if (state.adsbAutoSync) {
+                startAdsbAutoSync();
+                syncAdsbStatuses(true);
+                showToast('Auto-Sync Status ADS-B diaktifkan.', 'success');
+            } else {
+                stopAdsbAutoSync();
+                showToast('Auto-Sync Status ADS-B dimatikan (Mode Manual).', 'info');
+            }
+            updateAutoSyncUI();
+        }
+
+        function startAdsbAutoSync() {
+            stopAdsbAutoSync();
+            state.adsbSyncTimer = setInterval(() => {
+                if (state.adsbAutoSync) syncAdsbStatuses(false);
+            }, 15000);
+        }
+
+        function stopAdsbAutoSync() {
+            if (state.adsbSyncTimer) {
+                clearInterval(state.adsbSyncTimer);
+                state.adsbSyncTimer = null;
+            }
+        }
+
+        function focusAircraftOnMap(hexOrReg) {
+            const globeFrame = document.getElementById('radar-globe-frame');
+            if (!globeFrame || !hexOrReg) return;
+            const baseMapParam = state.mapStyle === 'satellite' ? '&baseMap=esri' : '&baseMap=osm';
+            const isHex = /^[0-9a-fA-F]{6}$/.test(hexOrReg);
+            const targetParam = isHex ? `icao=${hexOrReg.toLowerCase()}` : `reg=${encodeURIComponent(hexOrReg)}`;
+            globeFrame.src = `https://globe.adsb.lol/?${targetParam}&zoom=11${baseMapParam}&hideSidebar&hideButtons`;
+            showToast(`Memfokuskan Live Map ke ${hexOrReg.toUpperCase()}.`, 'info');
+        }
+
+        async function syncAdsbStatuses(isManual = false) {
+            if (state.adsbSyncing) return;
+            const activeFlights = state.flights.filter(f => ACTIVE_STATUSES.includes(f.status));
+            if (activeFlights.length === 0) {
+                state.adsbMatchedCount = 0;
+                updateAutoSyncUI();
+                return;
+            }
+
+            state.adsbSyncing = true;
+            const syncIcon = document.getElementById('icon-manual-sync');
+            if (syncIcon) syncIcon.classList.add('fa-spin');
+
+            try {
+                const regs = [...new Set(activeFlights.map(f => normalizeReg(f.reg)).filter(Boolean))];
+                const hexes = [...new Set(activeFlights.map(f => String(f.icao24 || '').trim().toLowerCase()).filter(h => /^[0-9a-f]{6}$/.test(h)))];
+
+                let aircraftList = [];
+
+                // 1. Cari berdasarkan registrasi (PK-...)
+                if (regs.length > 0) {
+                    const regQuery = encodeURIComponent(regs.join(','));
+                    const regApiDirect = `https://api.airplanes.live/v2/reg/${regQuery}`;
+                    const regApiLol = `https://api.adsb.lol/v2/reg/${regQuery}`;
+                    const regRes = await fetchAdsbJsonWithFallback([
+                        regApiDirect,
+                        `https://corsproxy.io/?url=${encodeURIComponent(regApiDirect)}`,
+                        `https://corsproxy.io/?url=${encodeURIComponent(regApiLol)}`,
+                        `https://api.allorigins.win/raw?url=${encodeURIComponent(regApiLol)}`
+                    ]);
+                    if (Array.isArray(regRes)) aircraftList = aircraftList.concat(regRes);
+                }
+
+                // 2. Cari berdasarkan ICAO24 Hex jika diisi
+                if (hexes.length > 0) {
+                    const hexQuery = encodeURIComponent(hexes.join(','));
+                    const hexApiDirect = `https://api.airplanes.live/v2/hex/${hexQuery}`;
+                    const hexApiLol = `https://api.adsb.lol/v2/hex/${hexQuery}`;
+                    const hexRes = await fetchAdsbJsonWithFallback([
+                        hexApiDirect,
+                        `https://corsproxy.io/?url=${encodeURIComponent(hexApiDirect)}`,
+                        `https://corsproxy.io/?url=${encodeURIComponent(hexApiLol)}`
+                    ]);
+                    if (Array.isArray(hexRes)) aircraftList = aircraftList.concat(hexRes);
+                }
+
+                // Petakan hasil ADS-B berdasarkan registrasi dan hex
+                const byReg = new Map();
+                const byHex = new Map();
+                for (const ac of aircraftList) {
+                    if (ac.r) byReg.set(normalizeReg(ac.r), ac);
+                    if (ac.hex) byHex.set(String(ac.hex).toLowerCase(), ac);
+                    if (ac.flight) byReg.set(normalizeReg(ac.flight), ac);
+                }
+
+                let matched = 0;
+                let changed = false;
+                const nowTime = getCurrentWIBDate();
+                const timeStr = `${pad2(nowTime.getHours())}:${pad2(nowTime.getMinutes())}:${pad2(nowTime.getSeconds())}`;
+                const nowHHMM = `${pad2(nowTime.getHours())}:${pad2(nowTime.getMinutes())}`;
+
+                for (const f of activeFlights) {
+                    const hexKey = String(f.icao24 || '').trim().toLowerCase();
+                    const regKey = normalizeReg(f.reg);
+                    const ac = (hexKey && byHex.get(hexKey)) || byReg.get(regKey);
+
+                    if (ac) {
+                        matched++;
+                        const prevStatus = f.status;
+                        const phase = classifyFlightPhase(ac, prevStatus);
+
+                        const rawAlt = ac.alt_baro ?? ac.alt_geom;
+                        const altText = rawAlt === 'ground'
+                            ? 'GND'
+                            : (typeof rawAlt === 'number' ? `${Math.round(rawAlt).toLocaleString()} FT` : f.altitude);
+                        const spdText = typeof ac.gs === 'number' ? `${Math.round(ac.gs)} KT` : f.speed;
+                        const vrate = typeof ac.baro_rate === 'number' ? ac.baro_rate : (typeof ac.geom_rate === 'number' ? ac.geom_rate : 0);
+
+                        f.altitude = altText;
+                        f.speed = spdText;
+                        if (ac.squawk) f.squawk = String(ac.squawk);
+                        if (ac.hex && !f.icao24) f.icao24 = String(ac.hex).toUpperCase();
+                        f.adsbLive = true;
+                        f.adsbLastSeen = timeStr;
+                        f.adsbVrate = Math.round(vrate);
+                        f.progress = phase.progress;
+
+                        if (phase.status !== prevStatus) {
+                            f.status = phase.status;
+                            changed = true;
+
+                            if (phase.status === 'Takeoff' && !f.atd) {
+                                f.atd = nowHHMM;
+                            } else if (phase.status === 'Landed') {
+                                f.ata = nowHHMM;
+                                const acFleet = state.fleet.find(a => a.reg === f.reg);
+                                if (acFleet) acFleet.hobbs = +(acFleet.hobbs + (f.duration / 60)).toFixed(1);
+                            }
+
+                            if (phase.status === 'Emergency') {
+                                showToast(`DARURAT! ${f.reg} memancarkan Squawk ${f.squawk}!`, 'error');
+                            } else {
+                                showToast(`ADS-B Auto-Update: ${f.reg} → ${phase.status} (${altText}, ${spdText})`, 'success');
+                            }
+                        }
+                    } else {
+                        f.adsbLive = false;
+                    }
+                }
+
+                state.adsbMatchedCount = matched;
+                state.adsbLastSync = timeStr;
+
+                if (changed || matched > 0) {
+                    saveState();
+                    renderAll();
+                } else {
+                    renderActiveFlights();
+                }
+
+                if (isManual) {
+                    if (matched > 0) {
+                        showToast(`Sinkronisasi ADS-B selesai: ${matched} pesawat terdeteksi live.`, 'success');
+                    } else {
+                        showToast('Sinkronisasi selesai. Belum ada registrasi aktif yang terdeteksi di sinyal ADS-B saat ini.', 'info');
+                    }
+                }
+            } catch (err) {
+                if (isManual) {
+                    showToast('Gagal menghubungi server ADS-B publik. Coba lagi beberapa saat.', 'warning');
+                }
+            } finally {
+                state.adsbSyncing = false;
+                if (syncIcon) syncIcon.classList.remove('fa-spin');
+                updateAutoSyncUI();
+            }
+        }
+
+        // ==========================================
         // 4. RENDERING VIEWS (KPI, ACTIVE, PLANS, FLEET, LOGBOOK)
         // ==========================================
         function getStatusBadge(status) {
             const map = {
                 'Pre-Flight': 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400',
                 'Taxiing': 'bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-400',
+                'Takeoff': 'bg-cyan-100 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-400',
+                'Cruising': 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400',
                 'Airborne': 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400',
                 'Approach': 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-400',
+                'Emergency': 'bg-rose-600 text-white animate-pulse',
                 'Scheduled': 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
                 'Approved': 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-400',
                 'Delayed': 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400',
                 'Landed': 'bg-teal-100 text-teal-700 dark:bg-teal-500/15 dark:text-teal-400'
             };
-            return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${map[status] || map['Scheduled']}">${status}</span>`;
+            return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${map[status] || map['Scheduled']}">${status === 'Emergency' ? '<i class="fa-solid fa-triangle-exclamation mr-1"></i>' : ''}${status}</span>`;
         }
 
         function getProgramBadge(program) {
@@ -1152,27 +1458,39 @@
 
             const nextStepMap = {
                 'Pre-Flight': { next: 'Taxiing', label: 'Start Taxi', icon: 'fa-road', cls: 'bg-orange-500 hover:bg-orange-600' },
-                'Taxiing': { next: 'Airborne', label: 'Takeoff (Airborne)', icon: 'fa-plane-departure', cls: 'bg-emerald-600 hover:bg-emerald-700' },
+                'Taxiing': { next: 'Takeoff', label: 'Takeoff', icon: 'fa-plane-departure', cls: 'bg-cyan-600 hover:bg-cyan-700' },
+                'Takeoff': { next: 'Cruising', label: 'Cruising', icon: 'fa-plane', cls: 'bg-emerald-600 hover:bg-emerald-700' },
+                'Cruising': { next: 'Approach', label: 'Inbound Approach', icon: 'fa-plane-arrival', cls: 'bg-sky-600 hover:bg-sky-700' },
                 'Airborne': { next: 'Approach', label: 'Inbound Approach', icon: 'fa-plane-arrival', cls: 'bg-sky-600 hover:bg-sky-700' },
-                'Approach': { next: 'Landed', label: 'Mark Landed', icon: 'fa-flag-checkered', cls: 'bg-indigo-600 hover:bg-indigo-700' }
+                'Approach': { next: 'Landed', label: 'Mark Landed', icon: 'fa-flag-checkered', cls: 'bg-indigo-600 hover:bg-indigo-700' },
+                'Emergency': { next: 'Landed', label: 'Safe Landed', icon: 'fa-shield-heart', cls: 'bg-rose-600 hover:bg-rose-700' }
             };
 
             container.innerHTML = list.map(f => {
                 const action = nextStepMap[f.status];
+                const isEmergency = f.status === 'Emergency';
+                const cardBorder = isEmergency
+                    ? 'border-rose-500 bg-rose-50/70 dark:bg-rose-950/30 ring-1 ring-rose-500/40'
+                    : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:border-sky-400/50';
+                const adsbBadge = f.adsbLive
+                    ? `<span title="Terhubung sinyal ADS-B pada ${f.adsbLastSeen || ''}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>ADS-B LIVE</span>`
+                    : `<span title="Belum terdeteksi di receiver ADS-B" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-slate-200/70 dark:bg-slate-800 text-slate-500 dark:text-slate-400">ADS-B OFF</span>`;
+
                 return `
-                    <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-3 hover:border-sky-400/50 transition-all">
+                    <div class="rounded-2xl border ${cardBorder} p-4 space-y-3 transition-all">
                         <div class="flex flex-wrap items-start justify-between gap-2">
                             <div class="flex items-center gap-3">
-                                <div class="w-11 h-11 rounded-xl bg-sky-600/10 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center font-mono font-bold text-xs border border-sky-500/20">
-                                    ${f.reg.replace('PK-', '')}
+                                <div class="w-11 h-11 rounded-xl ${isEmergency ? 'bg-rose-600 text-white' : 'bg-sky-600/10 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/20'} flex items-center justify-center font-mono font-bold text-xs">
+                                    ${f.reg.replace('PK-', '').slice(0, 4)}
                                 </div>
                                 <div>
                                     <div class="flex items-center gap-2 flex-wrap">
                                         <span class="font-mono font-bold text-slate-900 dark:text-white">${f.reg}</span>
                                         ${getProgramBadge(f.program)}
                                         ${getStatusBadge(f.status)}
+                                        ${adsbBadge}
                                     </div>
-                                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${f.aircraftType} • <span class="font-mono text-slate-700 dark:text-slate-300">${f.route}</span> (${f.rules})</p>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${f.aircraftType} • <span class="font-mono text-slate-700 dark:text-slate-300">${f.route}</span> (${f.rules})${f.icao24 ? ` • HEX:${f.icao24}` : ''}</p>
                                 </div>
                             </div>
                             <div class="text-right font-mono text-xs">
@@ -1214,6 +1532,9 @@
                             <div class="flex items-center gap-2">
                                 <button onclick="openBriefModal('${f.id}')" class="px-3 py-1.5 rounded-xl bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors">
                                     <i class="fa-solid fa-file-lines mr-1"></i> Briefing
+                                </button>
+                                <button onclick="focusAircraftOnMap('${f.icao24 || f.reg}')" title="Lacak di Live Map" class="px-3 py-1.5 rounded-xl bg-sky-100 dark:bg-sky-500/15 hover:bg-sky-200 dark:hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 text-xs font-semibold transition-colors">
+                                    <i class="fa-solid fa-crosshairs mr-1"></i> Peta
                                 </button>
                                 <button onclick="openPlanModal('${f.id}')" class="px-3 py-1.5 rounded-xl bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors">
                                     <i class="fa-solid fa-pen"></i>
@@ -1426,8 +1747,13 @@
                 f.altitude = 'GND';
                 f.speed = '14 KT';
                 if (!f.atd) f.atd = nowHHMM;
-            } else if (nextStatus === 'Airborne') {
-                f.progress = 50;
+            } else if (nextStatus === 'Takeoff') {
+                f.progress = 30;
+                f.altitude = '1,200 FT';
+                f.speed = '75 KT';
+                if (!f.atd) f.atd = nowHHMM;
+            } else if (nextStatus === 'Cruising' || nextStatus === 'Airborne') {
+                f.progress = 60;
                 f.altitude = '3,500 FT';
                 f.speed = '105 KT';
                 f.radarPos = { x: 215, y: 110, hdg: 45 };
@@ -1495,12 +1821,129 @@
             const acSelect = document.getElementById('input-aircraft');
             acSelect.innerHTML = state.fleet.map(a =>
                 `<option value="${a.reg}">${a.reg} — ${a.type}${a.maintenance ? ' (MAINT)' : ''}</option>`
-            ).join('');
+            ).join('') + `<option value="CUSTOM">+ Registrasi Lain / Custom ADS-B</option>`;
 
             const instSelect = document.getElementById('input-instructor');
             instSelect.innerHTML = state.instructors.map(i =>
                 `<option value="${i.name}">${i.name} (${i.rating})</option>`
             ).join('');
+        }
+
+        function handleAircraftSelectChange() {
+            const acSelect = document.getElementById('input-aircraft');
+            const customInput = document.getElementById('input-custom-reg');
+            if (acSelect && customInput && acSelect.value === 'CUSTOM') {
+                customInput.focus();
+            }
+        }
+
+        function openPlanModal(id = null) {
+            populateFormSelects();
+            const modal = document.getElementById('plan-modal');
+            const form = document.getElementById('plan-form');
+            form.reset();
+
+            if (id) {
+                const f = state.flights.find(item => item.id === id);
+                if (!f) return;
+                document.getElementById('modal-title').textContent = `Edit Flight Plan (${f.reg})`;
+                document.getElementById('plan-id').value = f.id;
+                document.getElementById('input-student').value = f.student;
+                document.getElementById('input-program').value = f.program;
+                const inFleet = state.fleet.some(a => a.reg === f.reg);
+                document.getElementById('input-aircraft').value = inFleet ? f.reg : 'CUSTOM';
+                document.getElementById('input-custom-reg').value = inFleet ? '' : f.reg;
+                document.getElementById('input-icao24').value = f.icao24 || '';
+                document.getElementById('input-instructor').value = f.instructor;
+                document.getElementById('input-route').value = f.route;
+                document.getElementById('input-rules').value = f.rules;
+                document.getElementById('input-etd').value = f.etd;
+                document.getElementById('input-duration').value = f.duration;
+                document.getElementById('input-fuel').value = f.fuel;
+                document.getElementById('input-mission').value = f.mission;
+                document.getElementById('input-status').value = PLAN_STATUSES.includes(f.status) ? f.status : 'Pre-Flight';
+                document.getElementById('input-remarks').value = f.remarks || '';
+            } else {
+                document.getElementById('modal-title').textContent = 'Buat Flight Plan Siswa';
+                document.getElementById('plan-id').value = '';
+                document.getElementById('input-custom-reg').value = '';
+                document.getElementById('input-icao24').value = '';
+                document.getElementById('input-etd').value = getCurrentWIBHHMM();
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closePlanModal() {
+            const modal = document.getElementById('plan-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function handlePlanSubmit(event) {
+            event.preventDefault();
+            const id = document.getElementById('plan-id').value;
+            const selectedAc = document.getElementById('input-aircraft').value;
+            const customReg = normalizeReg(document.getElementById('input-custom-reg').value);
+            const reg = (selectedAc === 'CUSTOM' || customReg) ? (customReg || selectedAc) : selectedAc;
+            const icao24 = String(document.getElementById('input-icao24').value || '').trim().toUpperCase();
+
+            if (!reg || reg === 'CUSTOM') {
+                showToast('Masukkan registrasi pesawat pada kolom Registrasi Custom ADS-B.', 'warning');
+                return;
+            }
+
+            const acObj = state.fleet.find(a => a.reg === reg);
+            const status = document.getElementById('input-status').value;
+
+            const payload = {
+                reg,
+                icao24,
+                aircraftType: acObj ? acObj.type : 'Aircraft (ADS-B Tracked)',
+                student: document.getElementById('input-student').value.trim(),
+                program: document.getElementById('input-program').value,
+                instructor: document.getElementById('input-instructor').value,
+                route: document.getElementById('input-route').value.trim().toUpperCase(),
+                rules: document.getElementById('input-rules').value,
+                etd: document.getElementById('input-etd').value,
+                duration: parseInt(document.getElementById('input-duration').value, 10) || 90,
+                fuel: document.getElementById('input-fuel').value.trim() || '04:00',
+                mission: document.getElementById('input-mission').value.trim(),
+                status,
+                remarks: document.getElementById('input-remarks').value.trim()
+            };
+
+            if (id) {
+                const idx = state.flights.findIndex(f => f.id === id);
+                if (idx !== -1) {
+                    state.flights[idx] = { ...state.flights[idx], ...payload };
+                    showToast(`Flight Plan ${reg} berhasil diperbarui.`, 'success');
+                }
+            } else {
+                const newFlight = {
+                    id: 'FL-' + Date.now().toString().slice(-4),
+                    ...payload,
+                    atd: status === 'Pre-Flight' ? getCurrentWIBHHMM() : '',
+                    ata: '',
+                    squawk: String(Math.floor(4000 + Math.random() * 700)),
+                    altitude: 'GND',
+                    speed: '0 KT',
+                    progress: status === 'Pre-Flight' ? 5 : 0,
+                    radarPos: { x: 160, y: 160, hdg: 0 }
+                };
+                state.flights.unshift(newFlight);
+                showToast(`Flight Plan baru untuk ${payload.student} (${reg}) berhasil dibuat!`, 'success');
+            }
+
+            saveState();
+            closePlanModal();
+            renderAll();
+
+            // Langsung cek sinyal ADS-B jika status aktif dan Auto-Sync ON
+            if (ACTIVE_STATUSES.includes(status) && state.adsbAutoSync) {
+                syncAdsbStatuses(false);
+            }
         }
 
         function openPlanModal(id = null) {
@@ -1768,9 +2211,16 @@
             updateClocks();
             renderAll();
             loadLiveMap();
+            updateAutoSyncUI();
 
             // Jalankan interval jam digital UTC & WIB
             setInterval(updateClocks, 1000);
+
+            // Jalankan Auto-Sync Status ADS-B tiap 15 detik
+            if (state.adsbAutoSync) {
+                startAdsbAutoSync();
+                syncAdsbStatuses(false);
+            }
         };
     </script>
 </body>
