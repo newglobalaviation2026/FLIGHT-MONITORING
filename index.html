@@ -302,6 +302,10 @@
                                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                                             Live ADS-B
                                         </button>
+                                        <button id="btn-mode-globe" onclick="setRadarMode('globe')" class="px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition-colors flex items-center gap-1">
+                                            <i class="fa-solid fa-earth-asia text-[10px]"></i>
+                                            Peta Live
+                                        </button>
                                     </div>
 
                                     <div class="flex items-center gap-1.5">
@@ -355,6 +359,9 @@
                                     <!-- Dynamic Aircraft Blips Container -->
                                     <g id="radar-blips"></g>
                                 </svg>
+
+                                <!-- Embedded Live ADS-B Globe Map (Bebas CORS) -->
+                                <iframe id="radar-globe-frame" title="Live ADS-B Radar Map" class="hidden w-full h-[300px] rounded-xl border border-slate-800 bg-slate-950" loading="lazy" referrerpolicy="no-referrer"></iframe>
                             </div>
 
                             <!-- Selected Blip / Radar Legend -->
@@ -1149,80 +1156,86 @@
                 return;
             }
 
-            // MODE 2: LIVE ADS-B PUBLIK (GRATIS)
-            const center = RADAR_CENTERS[state.radarCenter] || RADAR_CENTERS.WIRR;
-            const fleetRegs = state.fleet.map(a => a.reg.replace('-', '').toUpperCase());
-
-            const visibleLive = state.liveAircraft
-                .map(ac => {
-                    const projected = projectLatLonToRadar(ac.lat, ac.lon, center.lat, center.lon);
-                    return { ...ac, ...projected };
-                })
-                .filter(ac => ac.distPx <= 142);
-
-            if (countEl) {
-                countEl.textContent = `${visibleLive.length} LIVE`;
+            // MODE 3: PETA LIVE GLOBE (ditangani iframe)
+            if (state.radarMode === 'globe') {
+                return;
             }
 
-            if (visibleLive.length === 0) {
+            // MODE 2: LIVE ADS-B API
+            if (state.isFetchingLive && state.liveAircraft.length === 0) {
+                if (countEl) countEl.textContent = 'SCANNING...';
                 blipsGroup.innerHTML = `
-                    <text x="160" y="132" text-anchor="middle" fill="#64748b" font-size="9" font-family="JetBrains Mono">
-                        ${state.isFetchingLive ? 'MENGAMBIL SINYAL ADS-B...' : 'TIDAK ADA PESAWAT DALAM 40 NM'}
-                    </text>
+                    <text x="160" y="140" text-anchor="middle" fill="#38bdf8" font-size="9" font-family="JetBrains Mono">MEMUAT SINYAL ADS-B...</text>
                 `;
                 return;
             }
 
-            blipsGroup.innerHTML = visibleLive.map((ac, idx) => {
-                const cleanCallsign = (ac.callsign || ac.hex || 'UNK').replace('-', '').toUpperCase();
-                const isOwnFleet = fleetRegs.includes(cleanCallsign);
-                const color = isOwnFleet ? '#fbbf24' : (ac.altFt > 0 ? '#34d399' : '#38bdf8');
-                const altLabel = ac.altFt > 0 ? `FL${String(Math.round(ac.altFt / 100)).padStart(3, '0')}` : 'GND';
-                const hdg = Number.isFinite(ac.track) ? ac.track : 0;
+            const center = RADAR_CENTERS[state.radarCenter] || RADAR_CENTERS.WIRR;
+            const cosLat = Math.cos(center.lat * Math.PI / 180);
+
+            const visibleAircraft = state.liveAircraft
+                .map(ac => {
+                    const dLatNm = (ac.lat - center.lat) * 60;
+                    const dLonNm = (ac.lon - center.lon) * 60 * cosLat;
+                    const distNm = Math.hypot(dLatNm, dLonNm);
+                    return { ...ac, dLatNm, dLonNm, distNm };
+                })
+                .filter(ac => ac.distNm <= RADAR_RANGE_NM);
+
+            if (countEl) countEl.textContent = `${visibleAircraft.length} LIVE`;
+
+            if (visibleAircraft.length === 0) {
+                blipsGroup.innerHTML = `
+                    <text x="160" y="140" text-anchor="middle" fill="#64748b" font-size="9" font-family="JetBrains Mono">TIDAK ADA PESAWAT DALAM ${RADAR_RANGE_NM} NM</text>
+                `;
+                return;
+            }
+
+            blipsGroup.innerHTML = visibleAircraft.map(ac => {
+                const x = Math.round(160 + (ac.dLonNm / RADAR_RANGE_NM) * 140);
+                const y = Math.round(160 - (ac.dLatNm / RADAR_RANGE_NM) * 140);
+                const altLabel = ac.altFt >= 10000 ? `FL${Math.round(ac.altFt / 100)}` : (ac.altFt > 0 ? `${ac.altFt}FT` : 'GND');
+                const color = ac.altFt > 0 ? '#34d399' : '#fbbf24';
+                const rad = ((ac.track || 0) - 90) * (Math.PI / 180);
+                const vx = Math.round(x + Math.cos(rad) * 10);
+                const vy = Math.round(y + Math.sin(rad) * 10);
 
                 return `
-                    <g onclick="showLiveTelemetry('${ac.hex}')" class="cursor-pointer">
-                        <circle cx="${ac.x}" cy="${ac.y}" r="${isOwnFleet ? 11 : 7}" fill="${color}" fill-opacity="0.15"/>
-                        <g transform="translate(${ac.x}, ${ac.y}) rotate(${hdg})">
-                            <polygon points="0,-5 3.5,4 0,2 -3.5,4" fill="${color}" stroke="#020617" stroke-width="0.8"/>
-                        </g>
-                        <text x="${ac.x + 7}" y="${ac.y - 3}" fill="${color}" font-size="8" font-weight="bold" font-family="JetBrains Mono">${ac.callsign || ac.hex}</text>
-                        <text x="${ac.x + 7}" y="${ac.y + 5}" fill="#94a3b8" font-size="7" font-family="JetBrains Mono">${altLabel} ${ac.speedKt}KT</text>
+                    <g onclick="showLiveTelemetry('${ac.hex}')" class="cursor-pointer group">
+                        <line x1="${x}" y1="${y}" x2="${vx}" y2="${vy}" stroke="${color}" stroke-width="1.2" stroke-opacity="0.8"/>
+                        <circle cx="${x}" cy="${y}" r="3.5" fill="${color}" stroke="#020617" stroke-width="1"/>
+                        <text x="${x + 7}" y="${y - 3}" fill="${color}" font-size="8" font-weight="bold" font-family="JetBrains Mono">${ac.callsign || ac.hex}</text>
+                        <text x="${x + 7}" y="${y + 6}" fill="#94a3b8" font-size="7" font-family="JetBrains Mono">${altLabel}</text>
                     </g>
                 `;
             }).join('');
         }
 
-        // Konversi koordinat geografis (Lat/Lon) ke posisi piksel SVG Radar (cx=160, cy=160)
-        function projectLatLonToRadar(lat, lon, centerLat, centerLon) {
-            const dLatNm = (lat - centerLat) * 60;
-            const dLonNm = (lon - centerLon) * 60 * Math.cos(centerLat * Math.PI / 180);
-            const scale = 145 / RADAR_RANGE_NM;
-            const dx = dLonNm * scale;
-            const dy = -dLatNm * scale; // Utara mengarah ke atas (y mengecil)
-            return {
-                x: Math.round((160 + dx) * 10) / 10,
-                y: Math.round((160 + dy) * 10) / 10,
-                distPx: Math.sqrt(dx * dx + dy * dy)
-            };
-        }
-
-        // Ganti Mode Radar: Simulasi vs Live ADS-B
+        // Ganti Mode Radar: Simulasi vs Live ADS-B vs Peta Globe
         function setRadarMode(mode) {
             state.radarMode = mode;
             const btnSim = document.getElementById('btn-mode-sim');
             const btnLive = document.getElementById('btn-mode-live');
+            const btnGlobe = document.getElementById('btn-mode-globe');
             const badge = document.getElementById('radar-mode-badge');
             const btnRefresh = document.getElementById('btn-refresh-adsb');
+            const radarSvg = document.getElementById('radar-svg');
+            const globeFrame = document.getElementById('radar-globe-frame');
 
             if (state.liveTimer) {
                 clearInterval(state.liveTimer);
                 state.liveTimer = null;
             }
 
+            // Reset tampilan tombol
+            btnSim.className = 'px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition-colors';
+            btnLive.className = 'px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition-colors flex items-center gap-1.5';
+            btnGlobe.className = 'px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition-colors flex items-center gap-1';
+
             if (mode === 'live') {
+                radarSvg.classList.remove('hidden');
+                globeFrame.classList.add('hidden');
                 btnLive.className = 'px-2.5 py-1 rounded-md bg-emerald-600 text-white transition-colors flex items-center gap-1.5';
-                btnSim.className = 'px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition-colors';
                 badge.className = 'px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 font-mono text-[10px] font-semibold';
                 badge.textContent = 'LIVE ADS-B';
                 btnRefresh.classList.remove('hidden');
@@ -1230,9 +1243,25 @@
                 fetchLiveADSB(true);
                 // Auto-refresh tiap 15 detik agar ramah kuota API gratis
                 state.liveTimer = setInterval(() => fetchLiveADSB(false), 15000);
+            } else if (mode === 'globe') {
+                radarSvg.classList.add('hidden');
+                globeFrame.classList.remove('hidden');
+                btnGlobe.className = 'px-2.5 py-1 rounded-md bg-indigo-600 text-white transition-colors flex items-center gap-1';
+                badge.className = 'px-2 py-1 rounded-lg bg-indigo-500/20 text-indigo-300 font-mono text-[10px] font-semibold';
+                badge.textContent = 'GLOBE LIVE';
+                btnRefresh.classList.add('hidden');
+
+                const center = RADAR_CENTERS[state.radarCenter] || RADAR_CENTERS.WIRR;
+                globeFrame.src = `https://globe.adsb.lol/?lat=${center.lat}&lon=${center.lon}&zoom=10&hideSidebar&hideButtons`;
+                document.getElementById('radar-subtitle').textContent = `LIVE MAP • ${center.name}`;
+                document.getElementById('radar-info').innerHTML = `
+                    <span class="text-slate-400 truncate">Peta ADS-B nyata langsung (bebas blokir CORS).</span>
+                    <a href="https://globe.adsb.lol/?lat=${center.lat}&lon=${center.lon}&zoom=10" target="_blank" rel="noopener" class="font-mono text-sky-400 hover:underline shrink-0">Buka Penuh ↗</a>
+                `;
             } else {
+                radarSvg.classList.remove('hidden');
+                globeFrame.classList.add('hidden');
                 btnSim.className = 'px-2.5 py-1 rounded-md bg-sky-600 text-white transition-colors';
-                btnLive.className = 'px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition-colors flex items-center gap-1.5';
                 badge.className = 'px-2 py-1 rounded-lg bg-amber-500/15 text-amber-400 font-mono text-[10px] font-semibold';
                 badge.textContent = 'ADS-B SIM';
                 btnRefresh.classList.add('hidden');
@@ -1252,59 +1281,76 @@
             document.getElementById('radar-center-label').textContent = icao;
             if (state.radarMode === 'live') {
                 fetchLiveADSB(true);
+            } else if (state.radarMode === 'globe') {
+                document.getElementById('radar-globe-frame').src = `https://globe.adsb.lol/?lat=${center.lat}&lon=${center.lon}&zoom=10&hideSidebar&hideButtons`;
+                document.getElementById('radar-subtitle').textContent = `LIVE MAP • ${center.name}`;
             } else {
                 renderRadar();
             }
         }
 
-        // Ambil data Live ADS-B Gratis: adsb.lol (utama) -> OpenSky Network (cadangan)
+        // Helper fetch JSON dengan timeout agar tidak menggantung lama
+        async function fetchJsonWithTimeout(url, timeoutMs = 6500) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), timeoutMs);
+            try {
+                const res = await fetch(url, { signal: controller.signal });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                return await res.json();
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+
+        // Parser standar format readsb v2 (adsb.lol, airplanes.live, adsb.fi)
+        function parseReadsbV2(data) {
+            if (!data || !Array.isArray(data.ac)) return null;
+            return data.ac
+                .filter(a => typeof a.lat === 'number' && typeof a.lon === 'number')
+                .slice(0, 35)
+                .map(a => ({
+                    hex: (a.hex || '').toUpperCase(),
+                    callsign: (a.flight || a.r || a.hex || '').trim(),
+                    reg: a.r || '',
+                    type: a.t || 'Aircraft',
+                    lat: a.lat,
+                    lon: a.lon,
+                    altFt: typeof a.alt_baro === 'number' ? Math.round(a.alt_baro) : 0,
+                    speedKt: typeof a.gs === 'number' ? Math.round(a.gs) : 0,
+                    track: typeof a.track === 'number' ? Math.round(a.track) : 0,
+                    squawk: a.squawk || '----'
+                }));
+        }
+
+        // Ambil data Live ADS-B Gratis dengan multi-sumber + fallback CORS proxy otomatis
         async function fetchLiveADSB(showFeedback = false) {
             if (state.isFetchingLive || state.radarMode !== 'live') return;
             state.isFetchingLive = true;
+            renderRadar();
 
             const icon = document.getElementById('refresh-adsb-icon');
             if (icon) icon.classList.add('fa-spin');
+            document.getElementById('radar-subtitle').textContent = 'Mencari sinyal ADS-B...';
 
             const center = RADAR_CENTERS[state.radarCenter] || RADAR_CENTERS.WIRR;
-            let fetched = [];
-            let sourceName = '';
+            const dDeg = RADAR_RANGE_NM / 60;
 
-            // 1. Coba adsb.lol Free Public API (v2)
-            try {
-                const urlAdsbLol = `https://api.adsb.lol/v2/lat/${center.lat}/lon/${center.lon}/dist/${RADAR_RANGE_NM}`;
-                const res = await fetch(urlAdsbLol);
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                const data = await res.json();
-                if (Array.isArray(data.ac)) {
-                    fetched = data.ac
-                        .filter(a => typeof a.lat === 'number' && typeof a.lon === 'number')
-                        .slice(0, 35) // Batasi 35 pesawat terdekat agar radar tetap rapi
-                        .map(a => ({
-                            hex: (a.hex || '').toUpperCase(),
-                            callsign: (a.flight || a.r || a.hex || '').trim(),
-                            reg: a.r || '',
-                            type: a.t || 'Aircraft',
-                            lat: a.lat,
-                            lon: a.lon,
-                            altFt: typeof a.alt_baro === 'number' ? Math.round(a.alt_baro) : 0,
-                            speedKt: typeof a.gs === 'number' ? Math.round(a.gs) : 0,
-                            track: typeof a.track === 'number' ? Math.round(a.track) : 0,
-                            squawk: a.squawk || '----'
-                        }));
-                    sourceName = 'adsb.lol';
-                }
-            } catch (err1) {
-                console.warn('adsb.lol tidak merespons, beralih ke OpenSky Network...', err1);
+            const adsbLolUrl = `https://api.adsb.lol/v2/lat/${center.lat}/lon/${center.lon}/dist/${RADAR_RANGE_NM}`;
+            const airplanesLiveUrl = `https://api.airplanes.live/v2/point/${center.lat}/${center.lon}/${RADAR_RANGE_NM}`;
+            const openSkyUrl = `https://opensky-network.org/api/states/all?lamin=${(center.lat - dDeg).toFixed(4)}&lomin=${(center.lon - dDeg).toFixed(4)}&lamax=${(center.lat + dDeg).toFixed(4)}&lomax=${(center.lon + dDeg).toFixed(4)}`;
 
-                // 2. Fallback ke OpenSky Network Free Public API
-                try {
-                    const dDeg = RADAR_RANGE_NM / 60;
-                    const urlOpenSky = `https://opensky-network.org/api/states/all?lamin=${(center.lat - dDeg).toFixed(4)}&lomin=${(center.lon - dDeg).toFixed(4)}&lamax=${(center.lat + dDeg).toFixed(4)}&lomax=${(center.lon + dDeg).toFixed(4)}`;
-                    const res2 = await fetch(urlOpenSky);
-                    if (!res2.ok) throw new Error(`HTTP ${res2.status}`);
-                    const data2 = await res2.json();
-                    if (Array.isArray(data2.states)) {
-                        fetched = data2.states
+            // Urutan jalur pengambilan data (langsung & via CORS proxy publik)
+            const providers = [
+                { name: 'airplanes.live', url: airplanesLiveUrl, parser: parseReadsbV2 },
+                { name: 'adsb.lol', url: `https://corsproxy.io/?url=${encodeURIComponent(adsbLolUrl)}`, parser: parseReadsbV2 },
+                { name: 'airplanes.live', url: `https://api.allorigins.win/raw?url=${encodeURIComponent(airplanesLiveUrl)}`, parser: parseReadsbV2 },
+                { name: 'adsb.lol', url: `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(adsbLolUrl)}`, parser: parseReadsbV2 },
+                {
+                    name: 'OpenSky',
+                    url: openSkyUrl,
+                    parser: (data) => {
+                        if (!data || !Array.isArray(data.states)) return null;
+                        return data.states
                             .filter(s => typeof s[6] === 'number' && typeof s[5] === 'number')
                             .slice(0, 35)
                             .map(s => ({
@@ -1319,27 +1365,43 @@
                                 track: typeof s[10] === 'number' ? Math.round(s[10]) : 0,
                                 squawk: s[14] || '----'
                             }));
-                        sourceName = 'OpenSky';
-                    }
-                } catch (err2) {
-                    console.error('Gagal mengambil data dari kedua API ADS-B:', err2);
-                    if (showFeedback) {
-                        showToast('Gagal memuat sinyal ADS-B gratis (rate limit/koneksi). Coba lagi beberapa saat.', 'error');
                     }
                 }
-            } finally {
-                state.isFetchingLive = false;
-                if (icon) icon.classList.remove('fa-spin');
+            ];
+
+            let fetched = null;
+            let sourceName = '';
+
+            for (const provider of providers) {
+                try {
+                    const data = await fetchJsonWithTimeout(provider.url, 6500);
+                    const parsed = provider.parser(data);
+                    if (parsed) {
+                        fetched = parsed;
+                        sourceName = provider.name;
+                        break;
+                    }
+                } catch (err) {
+                    console.warn(`Jalur ${provider.name} gagal:`, err.message);
+                }
             }
 
-            if (sourceName) {
+            state.isFetchingLive = false;
+            if (icon) icon.classList.remove('fa-spin');
+
+            if (sourceName && fetched) {
                 state.liveAircraft = fetched;
                 state.liveSource = sourceName;
                 state.liveLastUpdated = getCurrentWIBTimeHHMM();
                 document.getElementById('radar-mode-badge').textContent = `LIVE • ${sourceName.toUpperCase()}`;
                 document.getElementById('radar-subtitle').textContent = `RNG: 40 NM • UPD: ${state.liveLastUpdated} WIB`;
                 if (showFeedback) {
-                    showToast(`Terhubung ke ${sourceName} (${fetched.length} pesawat terdeteksi di sekitar ${state.radarCenter}).`, 'success');
+                    showToast(`Terhubung ke ${sourceName} (${fetched.length} pesawat di sekitar ${state.radarCenter}).`, 'success');
+                }
+            } else {
+                document.getElementById('radar-subtitle').textContent = 'API terblokir CORS — Gunakan "Peta Live"';
+                if (showFeedback) {
+                    showToast('Sinyal API diblokir browser (CORS). Klik tombol "Peta Live" untuk radar ADS-B langsung.', 'error');
                 }
             }
             renderRadar();
