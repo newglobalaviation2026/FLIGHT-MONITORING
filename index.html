@@ -1,0 +1,1925 @@
+<!DOCTYPE html>
+<html lang="id" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Global Aviation — Flight Operations & Student Flight Plan</title>
+
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        aviation: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            900: '#0c4a6e',
+                            950: '#082f49',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <style>
+        /* Custom scrollbar & subtle radar animations */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: #334155;
+        }
+        @keyframes radar-sweep {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .radar-sweep {
+            transform-origin: 50% 50%;
+            animation: radar-sweep 8s linear infinite;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.8); opacity: 0.8; }
+            100% { transform: scale(2.2); opacity: 0; }
+        }
+        .pulse-dot::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 9999px;
+            background: inherit;
+            animation: pulse-ring 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-200">
+
+    <!-- Main App Wrapper -->
+    <div class="min-h-screen flex flex-col lg:flex-row">
+
+        <!-- Mobile Sidebar Backdrop -->
+        <div id="sidebar-backdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden lg:hidden"></div>
+
+        <!-- Sidebar Navigation -->
+        <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-72 bg-slate-900 text-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out border-r border-slate-800 shrink-0">
+            <!-- Brand Header -->
+            <div class="p-5 flex items-center justify-between border-b border-slate-800">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
+                        <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-base tracking-tight text-white leading-tight">GLOBAL AVIATION</h1>
+                        <p class="text-[11px] font-mono text-sky-400 tracking-wider uppercase">Flight Ops Center</p>
+                    </div>
+                </div>
+                <button onclick="toggleMobileSidebar()" class="lg:hidden p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Live Operations Status Pill -->
+            <div class="px-5 py-3 bg-slate-950/50 border-b border-slate-800 flex items-center justify-between text-xs">
+                <div class="flex items-center gap-2">
+                    <span class="relative flex h-2.5 w-2.5">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                    </span>
+                    <span class="text-emerald-400 font-medium">OPS ACTIVE</span>
+                </div>
+                <span class="font-mono text-slate-400">BASE: WIRR / WIHH</span>
+            </div>
+
+            <!-- Navigation Menu -->
+            <nav class="flex-1 p-4 space-y-1.5 overflow-y-auto">
+                <p class="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">Operasional</p>
+                
+                <button onclick="switchTab('active')" id="nav-active" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all bg-sky-600 text-white shadow-md shadow-sky-900/30">
+                    <span class="flex items-center gap-3">
+                        <i class="fa-solid fa-plane-departure w-5 text-center"></i>
+                        Penerbangan Aktif
+                    </span>
+                    <span id="badge-active" class="px-2 py-0.5 text-xs font-mono rounded-full bg-white/20 text-white">0</span>
+                </button>
+
+                <button onclick="switchTab('plans')" id="nav-plans" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+                    <span class="flex items-center gap-3">
+                        <i class="fa-solid fa-clipboard-list w-5 text-center"></i>
+                        Plan Siswa Pilot
+                    </span>
+                    <span id="badge-plans" class="px-2 py-0.5 text-xs font-mono rounded-full bg-slate-800 text-slate-300">0</span>
+                </button>
+
+                <button onclick="switchTab('fleet')" id="nav-fleet" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+                    <span class="flex items-center gap-3">
+                        <i class="fa-solid fa-jet-fighter-up w-5 text-center"></i>
+                        Armada & Instruktur
+                    </span>
+                </button>
+
+                <button onclick="switchTab('logbook')" id="nav-logbook" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+                    <span class="flex items-center gap-3">
+                        <i class="fa-solid fa-book-bookmark w-5 text-center"></i>
+                        Riwayat & Logbook
+                    </span>
+                    <span id="badge-logbook" class="px-2 py-0.5 text-xs font-mono rounded-full bg-slate-800 text-slate-300">0</span>
+                </button>
+            </nav>
+
+            <!-- Weather / METAR Mini Card -->
+            <div class="p-4 border-t border-slate-800">
+                <div class="p-3.5 rounded-xl bg-slate-800/70 border border-slate-700/60">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-semibold text-sky-400 flex items-center gap-1.5">
+                            <i class="fa-solid fa-cloud-sun"></i> METAR WIRR
+                        </span>
+                        <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-semibold">VMC</span>
+                    </div>
+                    <p class="font-mono text-[11px] text-slate-300 leading-relaxed">
+                        WIRR 100400Z 06008KT 9999 FEW020 31/23 Q1010 NOSIG
+                    </p>
+                </div>
+            </div>
+
+            <!-- Footer Actions -->
+            <div class="p-4 border-t border-slate-800 flex items-center justify-between gap-2">
+                <button onclick="toggleTheme()" class="flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 transition-colors">
+                    <i id="theme-icon" class="fa-solid fa-moon"></i>
+                    <span id="theme-text">Mode Gelap</span>
+                </button>
+                <button onclick="openResetConfirm()" title="Reset Data Demo" class="p-2 rounded-xl bg-slate-800 hover:bg-rose-900/50 text-slate-400 hover:text-rose-400 transition-colors">
+                    <i class="fa-solid fa-rotate-left text-xs"></i>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <div class="flex-1 flex flex-col min-w-0">
+            
+            <!-- Top Operational Bar -->
+            <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-3.5">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <!-- Left: Mobile Menu & Page Title -->
+                    <div class="flex items-center gap-3">
+                        <button onclick="toggleMobileSidebar()" class="lg:hidden p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700">
+                            <i class="fa-solid fa-bars"></i>
+                        </button>
+                        <div>
+                            <h2 id="page-title" class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">Penerbangan Aktif</h2>
+                            <p id="page-subtitle" class="text-xs text-slate-500 dark:text-slate-400">Monitoring real-time armada & siswa pilot Global Aviation</p>
+                        </div>
+                    </div>
+
+                    <!-- Right: Clocks & Primary CTA -->
+                    <div class="flex items-center gap-2 sm:gap-4 ml-auto">
+                        <!-- Dual Aviation Clocks -->
+                        <div class="hidden sm:flex items-center gap-3 px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                            <div class="text-right">
+                                <span class="block text-[10px] font-semibold uppercase text-slate-400 leading-none">UTC / ZULU</span>
+                                <span id="clock-utc" class="font-mono text-sm font-bold text-sky-600 dark:text-sky-400">--:--:-- Z</span>
+                            </div>
+                            <div class="h-6 w-px bg-slate-300 dark:bg-slate-700"></div>
+                            <div class="text-right">
+                                <span class="block text-[10px] font-semibold uppercase text-slate-400 leading-none">WIB (LOCAL)</span>
+                                <span id="clock-wib" class="font-mono text-sm font-bold text-slate-700 dark:text-slate-200">--:--:--</span>
+                            </div>
+                        </div>
+
+                        <button onclick="openPlanModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 active:scale-[0.98] text-white text-sm font-semibold shadow-sm shadow-sky-600/20 transition-all">
+                            <i class="fa-solid fa-plus"></i>
+                            <span class="hidden xs:inline">Buat Flight Plan</span>
+                            <span class="xs:hidden">Plan Baru</span>
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Main Workspace Container -->
+            <main class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
+
+                <!-- KPI Summary Row (Always visible on top for situational awareness) -->
+                <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Airborne / Aktif</p>
+                            <p id="kpi-active" class="text-2xl sm:text-3xl font-bold font-mono text-slate-900 dark:text-white mt-1">0</p>
+                            <p class="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 font-medium"><i class="fa-solid fa-signal mr-1"></i>Live Tracking</p>
+                        </div>
+                        <div class="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-plane-up"></i>
+                        </div>
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Plan Siswa Hari Ini</p>
+                            <p id="kpi-plans" class="text-2xl sm:text-3xl font-bold font-mono text-slate-900 dark:text-white mt-1">0</p>
+                            <p class="text-[11px] text-sky-600 dark:text-sky-400 mt-1 font-medium"><i class="fa-regular fa-calendar-check mr-1"></i>Terjadwal</p>
+                        </div>
+                        <div class="w-11 h-11 rounded-xl bg-sky-50 dark:bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-route"></i>
+                        </div>
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Armada Siap Terbang</p>
+                            <p id="kpi-fleet" class="text-2xl sm:text-3xl font-bold font-mono text-slate-900 dark:text-white mt-1">0/0</p>
+                            <p class="text-[11px] text-amber-600 dark:text-amber-400 mt-1 font-medium"><i class="fa-solid fa-wrench mr-1"></i>Fleet Readiness</p>
+                        </div>
+                        <div class="w-11 h-11 rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-helicopter-symbol"></i>
+                        </div>
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Selesai (Landed)</p>
+                            <p id="kpi-completed" class="text-2xl sm:text-3xl font-bold font-mono text-slate-900 dark:text-white mt-1">0</p>
+                            <p class="text-[11px] text-indigo-600 dark:text-indigo-400 mt-1 font-medium"><i class="fa-solid fa-clock-rotate-left mr-1"></i>Tercatat di Log</p>
+                        </div>
+                        <div class="w-11 h-11 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-flag-checkered"></i>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== TAB 1: PENERBANGAN AKTIF ==================== -->
+                <div id="tab-active" class="tab-content space-y-6">
+                    
+                    <!-- Grid: Tactical Radar + Active Flights Board -->
+                    <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                        
+                        <!-- Left/Top: Interactive Training Area Radar -->
+                        <div class="xl:col-span-1 bg-slate-900 text-slate-100 rounded-2xl border border-slate-800 shadow-lg overflow-hidden flex flex-col">
+                            <div class="p-4 border-b border-slate-800 space-y-2.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div>
+                                        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                                            <i class="fa-solid fa-satellite-dish text-sky-400"></i>
+                                            <span id="radar-title-text">Radar Area (WIRR)</span>
+                                        </h3>
+                                        <p class="text-[11px] text-slate-400 font-mono" id="radar-subtitle">RNG: 40 NM • ALT: GND-FL450</p>
+                                    </div>
+                                    <span id="radar-mode-badge" class="px-2 py-1 rounded-lg bg-amber-500/15 text-amber-400 font-mono text-[10px] font-semibold">ADS-B SIM</span>
+                                </div>
+
+                                <!-- Live ADS-B Controls -->
+                                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                    <div class="inline-flex rounded-lg bg-slate-950 p-0.5 border border-slate-800 text-[11px] font-semibold">
+                                        <button id="btn-mode-sim" onclick="setRadarMode('sim')" class="px-2.5 py-1 rounded-md bg-sky-600 text-white transition-colors">
+                                            Simulasi
+                                        </button>
+                                        <button id="btn-mode-live" onclick="setRadarMode('live')" class="px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition-colors flex items-center gap-1.5">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                                            Live ADS-B
+                                        </button>
+                                    </div>
+
+                                    <div class="flex items-center gap-1.5">
+                                        <select id="radar-center-select" onchange="changeRadarCenter(this.value)" class="bg-slate-950 border border-slate-800 text-slate-300 text-[11px] font-mono rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-sky-500">
+                                            <option value="WIRR">WIRR (Curug)</option>
+                                            <option value="WIHH">WIHH (Halim)</option>
+                                            <option value="WIII">WIII (Soetta)</option>
+                                        </select>
+                                        <button id="btn-refresh-adsb" onclick="fetchLiveADSB(true)" title="Refresh Sinyal ADS-B" class="hidden p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400 text-xs transition-colors">
+                                            <i id="refresh-adsb-icon" class="fa-solid fa-arrows-rotate"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- SVG Radar Display -->
+                            <div class="relative flex-1 min-h-[280px] flex items-center justify-center p-4 bg-slate-950">
+                                <svg id="radar-svg" viewBox="0 0 320 320" class="w-full max-w-[300px] h-auto">
+                                    <!-- Radar Rings -->
+                                    <circle cx="160" cy="160" r="145" fill="#020617" stroke="#1e293b" stroke-width="1.5"/>
+                                    <circle cx="160" cy="160" r="105" fill="none" stroke="#1e293b" stroke-width="1" stroke-dasharray="4 4"/>
+                                    <circle cx="160" cy="160" r="65" fill="none" stroke="#1e293b" stroke-width="1" stroke-dasharray="4 4"/>
+                                    <circle cx="160" cy="160" r="25" fill="none" stroke="#1e293b" stroke-width="1"/>
+                                    <!-- Crosshairs -->
+                                    <line x1="160" y1="15" x2="160" y2="305" stroke="#1e293b" stroke-width="1"/>
+                                    <line x1="15" y1="160" x2="305" y2="160" stroke="#1e293b" stroke-width="1"/>
+                                    
+                                    <!-- Training Area Zones -->
+                                    <polygon points="160,160 250,60 295,150" fill="#0ea5e9" fill-opacity="0.06" stroke="#0284c7" stroke-opacity="0.3" stroke-width="1"/>
+                                    <text x="235" y="115" fill="#38bdf8" font-size="8" font-family="JetBrains Mono" opacity="0.7">TA-1 NORTH</text>
+
+                                    <polygon points="160,160 70,260 25,170" fill="#10b981" fill-opacity="0.06" stroke="#10b981" stroke-opacity="0.3" stroke-width="1"/>
+                                    <text x="50" y="215" fill="#34d399" font-size="8" font-family="JetBrains Mono" opacity="0.7">TA-2 SOUTH</text>
+
+                                    <!-- Sweep Beam -->
+                                    <g class="radar-sweep">
+                                        <defs>
+                                            <linearGradient id="sweepGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                                <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.35"/>
+                                                <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0"/>
+                                            </linearGradient>
+                                        </defs>
+                                        <path d="M160,160 L160,15 A145,145 0 0,1 262,57 Z" fill="url(#sweepGrad)"/>
+                                        <line x1="160" y1="160" x2="160" y2="15" stroke="#38bdf8" stroke-width="1.5" stroke-opacity="0.7"/>
+                                    </g>
+
+                                    <!-- Home Base Marker (WIRR) -->
+                                    <rect x="156" y="156" width="8" height="8" rx="1.5" fill="#f59e0b"/>
+                                    <text id="radar-center-label" x="168" y="163" fill="#fbbf24" font-size="9" font-weight="bold" font-family="JetBrains Mono">WIRR</text>
+
+                                    <!-- Dynamic Aircraft Blips Container -->
+                                    <g id="radar-blips"></g>
+                                </svg>
+                            </div>
+
+                            <!-- Selected Blip / Radar Legend -->
+                            <div id="radar-info" class="p-3.5 bg-slate-900 border-t border-slate-800 text-xs flex items-center justify-between gap-2">
+                                <span class="text-slate-400 truncate">Klik pesawat di radar untuk detail telemetri.</span>
+                                <span class="font-mono text-sky-400 font-semibold shrink-0" id="radar-count">0 TRACKS</span>
+                            </div>
+                        </div>
+
+                        <!-- Right: Active Flights Operations List -->
+                        <div class="xl:col-span-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col">
+                            <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <h3 class="text-base font-bold text-slate-900 dark:text-white">Daftar Penerbangan Aktif</h3>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400">Kontrol status penerbangan dari Pre-Flight hingga Landed</p>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <select id="filter-active-status" onchange="renderAll()" class="text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                                        <option value="ALL">Semua Status Aktif</option>
+                                        <option value="Pre-Flight">Pre-Flight</option>
+                                        <option value="Taxiing">Taxiing</option>
+                                        <option value="Airborne">Airborne</option>
+                                        <option value="Approach">Approach</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div id="active-flights-container" class="p-4 sm:p-5 space-y-4 flex-1">
+                                <!-- Rendered dynamically via JS -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================== TAB 2: PLAN SISWA PILOT ==================== -->
+                <div id="tab-plans" class="tab-content hidden space-y-5">
+                    
+                    <!-- Filter & Search Bar -->
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+                        <div class="relative flex-1">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                            <input type="text" id="search-plans" oninput="renderPlans()" placeholder="Cari nama siswa, instruktur, registrasi (PK-...), atau rute..." class="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500 text-slate-800 dark:text-slate-100">
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <select id="filter-program" onchange="renderPlans()" class="text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                                <option value="ALL">Semua Program</option>
+                                <option value="PPL">PPL (Private)</option>
+                                <option value="CPL">CPL (Commercial)</option>
+                                <option value="IR">IR (Instrument)</option>
+                                <option value="ME">ME (Multi-Engine)</option>
+                            </select>
+                            <select id="filter-plan-status" onchange="renderPlans()" class="text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                                <option value="ALL">Semua Status</option>
+                                <option value="Scheduled">Scheduled</option>
+                                <option value="Approved">Approved</option>
+                                <option value="Delayed">Delayed</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Student Plans Table / Cards -->
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                        <th class="py-3.5 px-4">Callsign & Pesawat</th>
+                                        <th class="py-3.5 px-4">Siswa & Program</th>
+                                        <th class="py-3.5 px-4">Instruktur / Tipe</th>
+                                        <th class="py-3.5 px-4">Rute & Misi Latihan</th>
+                                        <th class="py-3.5 px-4">Jadwal (WIB)</th>
+                                        <th class="py-3.5 px-4">Status</th>
+                                        <th class="py-3.5 px-4 text-right">Aksi Dispatch</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="plans-table-body" class="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+                                    <!-- Rendered dynamically via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================== TAB 3: ARMADA & INSTRUKTUR ==================== -->
+                <div id="tab-fleet" class="tab-content hidden space-y-6">
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Fleet List -->
+                        <div class="lg:col-span-2 space-y-4">
+                            <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                <i class="fa-solid fa-plane text-sky-500"></i> Armada Pesawat Latih Global Aviation
+                            </h3>
+                            <div id="fleet-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <!-- Rendered dynamically via JS -->
+                            </div>
+                        </div>
+
+                        <!-- Instructors Roster -->
+                        <div class="space-y-4">
+                            <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                <i class="fa-solid fa-user-tie text-sky-500"></i> Flight Instructors (FI)
+                            </h3>
+                            <div id="instructors-list" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800 shadow-sm">
+                                <!-- Rendered dynamically via JS -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================== TAB 4: RIWAYAT & LOGBOOK ==================== -->
+                <div id="tab-logbook" class="tab-content hidden space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900 dark:text-white">Logbook Penerbangan Selesai</h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Penerbangan yang telah berstatus Landed otomatis tercatat di sini</p>
+                        </div>
+                        <button onclick="exportLogbookCSV()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-xs font-semibold transition-colors">
+                            <i class="fa-solid fa-file-csv"></i> Export CSV
+                        </button>
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                        <th class="py-3.5 px-4">Registrasi</th>
+                                        <th class="py-3.5 px-4">Siswa Pilot</th>
+                                        <th class="py-3.5 px-4">Instruktur</th>
+                                        <th class="py-3.5 px-4">Rute & Misi</th>
+                                        <th class="py-3.5 px-4">ATD / ATA</th>
+                                        <th class="py-3.5 px-4">Durasi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="logbook-table-body" class="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+                                    <!-- Rendered dynamically via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+            </main>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: CREATE / EDIT FLIGHT PLAN ==================== -->
+    <div id="plan-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-2xl my-8 overflow-hidden animate-fade-in">
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/50">
+                <div>
+                    <h3 id="modal-title" class="text-lg font-bold text-slate-900 dark:text-white">Buat Flight Plan Siswa</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Global Aviation — Student Flight Dispatch Form</p>
+                </div>
+                <button onclick="closePlanModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-700">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form id="plan-form" onsubmit="handlePlanSubmit(event)" class="p-6 space-y-4">
+                <input type="hidden" id="plan-id">
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Nama Siswa Pilot *</label>
+                        <input type="text" id="input-student" required placeholder="Contoh: Cad. Bagas Pratama" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Program Pelatihan *</label>
+                        <select id="input-program" required class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                            <option value="PPL">PPL — Private Pilot License</option>
+                            <option value="CPL">CPL — Commercial Pilot License</option>
+                            <option value="IR">IR — Instrument Rating</option>
+                            <option value="ME">ME — Multi-Engine Rating</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Armada Pesawat *</label>
+                        <select id="input-aircraft" required class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                            <!-- Populated dynamically -->
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Flight Instructor (atau Solo) *</label>
+                        <select id="input-instructor" required class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                            <!-- Populated dynamically -->
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Rute / Area Latihan *</label>
+                        <input type="text" id="input-route" required placeholder="Contoh: WIRR - TA1 - WIRR" class="w-full px-3.5 py-2.5 text-sm font-mono uppercase rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Flight Rules</label>
+                        <select id="input-rules" class="w-full px-3.5 py-2.5 text-sm font-mono rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                            <option value="VFR">VFR</option>
+                            <option value="IFR">IFR</option>
+                            <option value="SVFR">SVFR</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">ETD (WIB) *</label>
+                        <input type="time" id="input-etd" required class="w-full px-3.5 py-2.5 text-sm font-mono rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Estimasi Durasi (Menit) *</label>
+                        <input type="number" id="input-duration" required min="30" max="300" value="90" class="w-full px-3.5 py-2.5 text-sm font-mono rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Endurance / Fuel (Jam)</label>
+                        <input type="text" id="input-fuel" value="04:00" placeholder="04:00" class="w-full px-3.5 py-2.5 text-sm font-mono rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Kode & Misi Latihan *</label>
+                        <input type="text" id="input-mission" required placeholder="Contoh: EX-14 Solo Circuit Touch & Go" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Status Awal</label>
+                        <select id="input-status" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                            <option value="Scheduled">Scheduled (Terjadwal)</option>
+                            <option value="Approved">Approved (Siap Dispatch)</option>
+                            <option value="Pre-Flight">Langsung ke Aktif (Pre-Flight)</option>
+                            <option value="Delayed">Delayed</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Catatan Dispatch / Remarks</label>
+                    <textarea id="input-remarks" rows="2" placeholder="Catatan cuaca, bobot, atau instruksi khusus..." class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500"></textarea>
+                </div>
+
+                <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3">
+                    <button type="button" onclick="closePlanModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        Batal
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold shadow-sm transition-all">
+                        <i class="fa-solid fa-check mr-1.5"></i> Simpan Flight Plan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: FLIGHT BRIEFING VIEW ==================== -->
+    <div id="brief-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-lg overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-900 text-white">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-file-shield text-sky-400"></i>
+                    <h3 class="font-bold text-base">Flight Dispatch Briefing</h3>
+                </div>
+                <button onclick="closeBriefModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div id="brief-content" class="p-6 space-y-4 text-sm">
+                <!-- Populated dynamically -->
+            </div>
+            <div class="px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 flex items-center justify-between gap-3">
+                <button onclick="copyBriefText()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-white text-xs font-semibold transition-colors">
+                    <i class="fa-regular fa-copy"></i> Salin Briefing
+                </button>
+                <button onclick="closeBriefModal()" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition-colors">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: CUSTOM CONFIRMATION ==================== -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-sm p-6 text-center space-y-4">
+            <div class="w-12 h-12 rounded-full bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 mx-auto flex items-center justify-center text-xl">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <div>
+                <h3 id="confirm-title" class="text-base font-bold text-slate-900 dark:text-white">Konfirmasi Tindakan</h3>
+                <p id="confirm-message" class="text-xs text-slate-500 dark:text-slate-400 mt-1">Apakah Anda yakin ingin melanjutkan?</p>
+            </div>
+            <div class="flex items-center justify-center gap-3 pt-2">
+                <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold">
+                    Batal
+                </button>
+                <button id="confirm-yes-btn" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">
+                    Ya, Lanjutkan
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ==================== APPLICATION LOGIC ==================== -->
+    <script>
+        // ==========================================
+        // 1. INITIAL MOCK DATA & STATE MANAGEMENT
+        // ==========================================
+        const STORAGE_KEY = 'global_aviation_ops_v1';
+
+        const DEFAULT_FLEET = [
+            { reg: 'PK-GAV', type: 'Cessna 172S Skyhawk', category: 'Single Engine', hobbs: 2418.5, nextCheck: 2450.0, maintenance: false },
+            { reg: 'PK-GAW', type: 'Cessna 172S Skyhawk', category: 'Single Engine', hobbs: 1892.2, nextCheck: 1950.0, maintenance: false },
+            { reg: 'PK-GAX', type: 'Diamond DA40 NG', category: 'Single Engine (G1000)', hobbs: 1120.4, nextCheck: 1150.0, maintenance: false },
+            { reg: 'PK-GAY', type: 'Piper PA-44 Seminole', category: 'Multi Engine', hobbs: 3105.0, nextCheck: 3150.0, maintenance: false },
+            { reg: 'PK-GAZ', type: 'Cessna 172S Skyhawk', category: 'Single Engine', hobbs: 2749.8, nextCheck: 2750.0, maintenance: true }
+        ];
+
+        const DEFAULT_INSTRUCTORS = [
+            { name: 'Capt. Hendra Wijaya', license: 'ATPL / FI-ME', rating: 'CPL / IR / ME' },
+            { name: 'Capt. Nadia Kusuma', license: 'CPL / FI-IR', rating: 'PPL / CPL / IR' },
+            { name: 'Capt. Reza Mahendra', license: 'CPL / FI', rating: 'PPL / Solo Check' },
+            { name: 'Capt. Dimas Saputra', license: 'ATPL / CFI', rating: 'Chief Flight Instructor' },
+            { name: 'SOLO FLIGHT', license: 'Authorized Solo', rating: 'Student PIC' }
+        ];
+
+        const DEFAULT_FLIGHTS = [
+            {
+                id: 'FL-101',
+                reg: 'PK-GAV',
+                aircraftType: 'Cessna 172S Skyhawk',
+                student: 'Cad. Bagas Pratama',
+                program: 'PPL',
+                instructor: 'Capt. Reza Mahendra',
+                route: 'WIRR - TA1 - WIRR',
+                rules: 'VFR',
+                etd: '10:30',
+                atd: '10:35',
+                ata: '',
+                duration: 90,
+                fuel: '04:00',
+                mission: 'EX-12 Steep Turns & Stalls',
+                status: 'Airborne',
+                squawk: '4211',
+                altitude: '3,500 FT',
+                speed: '105 KT',
+                progress: 62,
+                radarPos: { x: 228, y: 95, hdg: 45 },
+                remarks: 'Kondisi cuaca cerah di TA-1 North.'
+            },
+            {
+                id: 'FL-102',
+                reg: 'PK-GAY',
+                aircraftType: 'Piper PA-44 Seminole',
+                student: 'Cad. Clara Santoso',
+                program: 'ME',
+                instructor: 'Capt. Hendra Wijaya',
+                route: 'WIRR - WIHH - WICC - WIRR',
+                rules: 'IFR',
+                etd: '10:00',
+                atd: '10:08',
+                ata: '',
+                duration: 120,
+                fuel: '04:30',
+                mission: 'ME-05 Asymmetric Approach & ILS',
+                status: 'Approach',
+                squawk: '5104',
+                altitude: '2,000 FT',
+                speed: '118 KT',
+                progress: 88,
+                radarPos: { x: 112, y: 185, hdg: 60 },
+                remarks: 'ILS RWY 24 WIRR latihan prosedur.'
+            },
+            {
+                id: 'FL-103',
+                reg: 'PK-GAX',
+                aircraftType: 'Diamond DA40 NG',
+                student: 'Cad. Farhan Hakim',
+                program: 'IR',
+                instructor: 'Capt. Nadia Kusuma',
+                route: 'WIRR - TA2 - WIRR',
+                rules: 'IFR',
+                etd: '11:15',
+                atd: '11:18',
+                ata: '',
+                duration: 90,
+                fuel: '05:00',
+                mission: 'IR-08 Holding Pattern & VOR Tracking',
+                status: 'Taxiing',
+                squawk: '4302',
+                altitude: 'GND',
+                speed: '12 KT',
+                progress: 8,
+                radarPos: { x: 164, y: 152, hdg: 240 },
+                remarks: 'Holding short RWY 24.'
+            },
+            {
+                id: 'FL-104',
+                reg: 'PK-GAW',
+                aircraftType: 'Cessna 172S Skyhawk',
+                student: 'Cad. Kevin Tanuwijaya',
+                program: 'PPL',
+                instructor: 'SOLO FLIGHT',
+                route: 'WIRR - CIRCUIT - WIRR',
+                rules: 'VFR',
+                etd: '13:00',
+                atd: '',
+                ata: '',
+                duration: 60,
+                fuel: '03:30',
+                mission: 'EX-14 First Solo Touch & Go',
+                status: 'Approved',
+                squawk: '1200',
+                altitude: 'GND',
+                speed: '0 KT',
+                progress: 0,
+                radarPos: { x: 160, y: 160, hdg: 0 },
+                remarks: 'Sudah ditandatangani CFI untuk solo flight.'
+            },
+            {
+                id: 'FL-105',
+                reg: 'PK-GAV',
+                aircraftType: 'Cessna 172S Skyhawk',
+                student: 'Cad. Siti Aisyah',
+                program: 'CPL',
+                instructor: 'Capt. Dimas Saputra',
+                route: 'WIRR - WICA - WIRR',
+                rules: 'VFR',
+                etd: '14:00',
+                atd: '',
+                ata: '',
+                duration: 150,
+                fuel: '04:30',
+                mission: 'CPL-10 Cross Country Navigation',
+                status: 'Scheduled',
+                squawk: '2000',
+                altitude: 'GND',
+                speed: '0 KT',
+                progress: 0,
+                radarPos: { x: 160, y: 160, hdg: 0 },
+                remarks: 'Menunggu pesawat PK-GAV mendarat dan refueling.'
+            },
+            {
+                id: 'FL-106',
+                reg: 'PK-GAW',
+                aircraftType: 'Cessna 172S Skyhawk',
+                student: 'Cad. Aditya Nugroho',
+                program: 'PPL',
+                instructor: 'Capt. Reza Mahendra',
+                route: 'WIRR - TA2 - WIRR',
+                rules: 'VFR',
+                etd: '07:30',
+                atd: '07:35',
+                ata: '09:05',
+                duration: 90,
+                fuel: '04:00',
+                mission: 'EX-09 Slow Flight & Basic Maneuvers',
+                status: 'Landed',
+                squawk: '4105',
+                altitude: 'GND',
+                speed: '0 KT',
+                progress: 100,
+                radarPos: { x: 160, y: 160, hdg: 0 },
+                remarks: 'Pendaratan mulus, evaluasi siswa baik.'
+            }
+        ];
+
+        let state = {
+            flights: [],
+            fleet: DEFAULT_FLEET,
+            instructors: DEFAULT_INSTRUCTORS,
+            currentTab: 'active',
+            briefTextCache: '',
+            radarMode: 'sim', // 'sim' atau 'live'
+            radarCenter: 'WIRR',
+            liveAircraft: [],
+            liveSource: '',
+            liveLastUpdated: '',
+            liveTimer: null,
+            isFetchingLive: false
+        };
+
+        // Koordinat bandara pusat radar (Lat, Lon)
+        const RADAR_CENTERS = {
+            WIRR: { name: 'WIRR (Curug)', lat: -6.2925, lon: 106.5697 },
+            WIHH: { name: 'WIHH (Halim)', lat: -6.2666, lon: 106.8910 },
+            WIII: { name: 'WIII (Soetta)', lat: -6.1256, lon: 106.6559 }
+        };
+        const RADAR_RANGE_NM = 40;
+
+        const ACTIVE_STATUSES = ['Pre-Flight', 'Taxiing', 'Airborne', 'Approach'];
+        const PLAN_STATUSES = ['Scheduled', 'Approved', 'Delayed'];
+
+        function loadState() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed.flights) && parsed.flights.length > 0) {
+                        state.flights = parsed.flights;
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.error('Gagal memuat data lokal:', e);
+            }
+            state.flights = JSON.parse(JSON.stringify(DEFAULT_FLIGHTS));
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({ flights: state.flights }));
+            } catch (e) {
+                console.error('Gagal menyimpan data lokal:', e);
+            }
+        }
+
+        // ==========================================
+        // 2. CLOCKS & THEME TOGGLE
+        // ==========================================
+        function updateClocks() {
+            const now = new Date();
+            // UTC
+            const utcH = String(now.getUTCHours()).padStart(2, '0');
+            const utcM = String(now.getUTCMinutes()).padStart(2, '0');
+            const utcS = String(now.getUTCSeconds()).padStart(2, '0');
+            const utcEl = document.getElementById('clock-utc');
+            if (utcEl) utcEl.textContent = `${utcH}:${utcM}:${utcS} Z`;
+
+            // WIB (UTC+7)
+            const wibDate = new Date(now.getTime() + (7 * 60 * 60 * 1000));
+            const wibH = String(wibDate.getUTCHours()).padStart(2, '0');
+            const wibM = String(wibDate.getUTCMinutes()).padStart(2, '0');
+            const wibS = String(wibDate.getUTCSeconds()).padStart(2, '0');
+            const wibEl = document.getElementById('clock-wib');
+            if (wibEl) wibEl.textContent = `${wibH}:${wibM}:${wibS}`;
+        }
+
+        function getCurrentWIBTimeHHMM() {
+            const now = new Date();
+            const wibDate = new Date(now.getTime() + (7 * 60 * 60 * 1000));
+            return `${String(wibDate.getUTCHours()).padStart(2, '0')}:${String(wibDate.getUTCMinutes()).padStart(2, '0')}`;
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            const isDark = html.classList.toggle('dark');
+            document.getElementById('theme-icon').className = isDark ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon';
+            document.getElementById('theme-text').textContent = isDark ? 'Mode Terang' : 'Mode Gelap';
+            localStorage.setItem('ga_theme', isDark ? 'dark' : 'light');
+        }
+
+        function initTheme() {
+            const savedTheme = localStorage.getItem('ga_theme');
+            if (savedTheme === 'dark') {
+                document.documentElement.classList.add('dark');
+                document.getElementById('theme-icon').className = 'fa-solid fa-sun text-amber-400';
+                document.getElementById('theme-text').textContent = 'Mode Terang';
+            }
+        }
+
+        // ==========================================
+        // 3. NAVIGATION & SIDEBAR
+        // ==========================================
+        function toggleMobileSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebar-backdrop');
+            sidebar.classList.toggle('-translate-x-full');
+            backdrop.classList.toggle('hidden');
+        }
+
+        function switchTab(tabName) {
+            state.currentTab = tabName;
+
+            // Hide all tab contents
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            const activeTabEl = document.getElementById(`tab-${tabName}`);
+            if (activeTabEl) activeTabEl.classList.remove('hidden');
+
+            // Update sidebar button styling
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.className = 'nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-all';
+            });
+            const activeBtn = document.getElementById(`nav-${tabName}`);
+            if (activeBtn) {
+                activeBtn.className = 'nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all bg-sky-600 text-white shadow-md shadow-sky-900/30';
+            }
+
+            // Update header title
+            const titles = {
+                active: ['Penerbangan Aktif', 'Monitoring real-time armada & siswa pilot Global Aviation'],
+                plans: ['Rencana Penerbangan Siswa', 'Kelola jadwal, persetujuan, dan dispatch flight plan siswa'],
+                fleet: ['Armada & Instruktur', 'Status kesiapan pesawat latih dan daftar Flight Instructor'],
+                logbook: ['Riwayat & Logbook', 'Catatan penerbangan selesai dan ekspor data operasional']
+            };
+            document.getElementById('page-title').textContent = titles[tabName][0];
+            document.getElementById('page-subtitle').textContent = titles[tabName][1];
+
+            // Close mobile sidebar if open
+            if (window.innerWidth < 1024) {
+                const sidebar = document.getElementById('sidebar');
+                if (!sidebar.classList.contains('-translate-x-full')) {
+                    toggleMobileSidebar();
+                }
+            }
+            renderAll();
+        }
+
+        // ==========================================
+        // 4. STATUS BADGE HELPER
+        // ==========================================
+        function getStatusBadge(status) {
+            const map = {
+                'Airborne': 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30',
+                'Approach': 'bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300 border-sky-200 dark:border-sky-500/30',
+                'Taxiing': 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300 border-amber-200 dark:border-amber-500/30',
+                'Pre-Flight': 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300 border-indigo-200 dark:border-indigo-500/30',
+                'Approved': 'bg-teal-100 text-teal-700 dark:bg-teal-500/20 dark:text-teal-300 border-teal-200 dark:border-teal-500/30',
+                'Scheduled': 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-600',
+                'Delayed': 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300 border-rose-200 dark:border-rose-500/30',
+                'Landed': 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+            };
+            const dot = status === 'Airborne' ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse mr-1.5"></span>' : '';
+            return `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${map[status] || map['Scheduled']}">${dot}${status}</span>`;
+        }
+
+        function getProgramBadge(prog) {
+            const colors = {
+                'PPL': 'bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300',
+                'CPL': 'bg-purple-50 text-purple-700 dark:bg-purple-500/15 dark:text-purple-300',
+                'IR': 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+                'ME': 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
+            };
+            return `<span class="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold ${colors[prog] || 'bg-slate-100 text-slate-700'}">${prog}</span>`;
+        }
+
+        // ==========================================
+        // 5. RENDERING FUNCTIONS
+        // ==========================================
+        function renderAll() {
+            updateKPIs();
+            renderActiveFlights();
+            renderRadar();
+            renderPlans();
+            renderFleetAndInstructors();
+            renderLogbook();
+        }
+
+        function updateKPIs() {
+            const activeFlights = state.flights.filter(f => ACTIVE_STATUSES.includes(f.status));
+            const plannedFlights = state.flights.filter(f => PLAN_STATUSES.includes(f.status));
+            const completedFlights = state.flights.filter(f => f.status === 'Landed');
+
+            const inUseRegs = new Set(activeFlights.map(f => f.reg));
+            const readyFleetCount = state.fleet.filter(a => !a.maintenance && !inUseRegs.has(a.reg)).length;
+
+            document.getElementById('kpi-active').textContent = activeFlights.length;
+            document.getElementById('kpi-plans').textContent = plannedFlights.length;
+            document.getElementById('kpi-fleet').textContent = `${readyFleetCount}/${state.fleet.length}`;
+            document.getElementById('kpi-completed').textContent = completedFlights.length;
+
+            document.getElementById('badge-active').textContent = activeFlights.length;
+            document.getElementById('badge-plans').textContent = plannedFlights.length;
+            document.getElementById('badge-logbook').textContent = completedFlights.length;
+        }
+
+        function renderActiveFlights() {
+            const container = document.getElementById('active-flights-container');
+            const statusFilter = document.getElementById('filter-active-status').value;
+
+            let activeList = state.flights.filter(f => ACTIVE_STATUSES.includes(f.status));
+            if (statusFilter !== 'ALL') {
+                activeList = activeList.filter(f => f.status === statusFilter);
+            }
+
+            if (activeList.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12 px-4 rounded-xl border-2 border-dashed border-slate-200 dark:border-slate-800">
+                        <i class="fa-solid fa-plane-slash text-3xl text-slate-300 dark:text-slate-600 mb-3"></i>
+                        <p class="text-sm font-semibold text-slate-600 dark:text-slate-300">Tidak ada penerbangan aktif saat ini</p>
+                        <p class="text-xs text-slate-400 mt-1">Dispatch flight plan dari tab "Plan Siswa Pilot" atau buat plan baru.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = activeList.map(f => {
+                // Determine next logical status button
+                let nextStatus = '';
+                let nextLabel = '';
+                let nextIcon = '';
+                if (f.status === 'Pre-Flight') { nextStatus = 'Taxiing'; nextLabel = 'Start Taxi'; nextIcon = 'fa-road'; }
+                else if (f.status === 'Taxiing') { nextStatus = 'Airborne'; nextLabel = 'Take Off'; nextIcon = 'fa-plane-departure'; }
+                else if (f.status === 'Airborne') { nextStatus = 'Approach'; nextLabel = 'Approach'; nextIcon = 'fa-plane-arrival'; }
+                else if (f.status === 'Approach') { nextStatus = 'Landed'; nextLabel = 'Mark Landed'; nextIcon = 'fa-flag-checkered'; }
+
+                return `
+                    <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/70 hover:border-sky-400 dark:hover:border-sky-500/60 transition-all">
+                        <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+                            <div class="flex items-center gap-3">
+                                <div class="w-11 h-11 rounded-xl bg-slate-900 dark:bg-slate-950 text-sky-400 flex flex-col items-center justify-center font-mono border border-slate-700">
+                                    <span class="text-[11px] font-bold leading-none">${f.reg.split('-')[1] || f.reg}</span>
+                                    <span class="text-[9px] text-slate-400 mt-0.5">${f.rules}</span>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-mono font-bold text-base text-slate-900 dark:text-white">${f.reg}</span>
+                                        ${getProgramBadge(f.program)}
+                                        <span class="text-xs text-slate-500 dark:text-slate-400 hidden sm:inline">• ${f.aircraftType}</span>
+                                    </div>
+                                    <p class="text-xs text-slate-600 dark:text-slate-300 font-medium mt-0.5">
+                                        <i class="fa-solid fa-user-graduate text-sky-500 mr-1"></i> ${f.student}
+                                        <span class="text-slate-400 mx-1.5">|</span>
+                                        <i class="fa-solid fa-user-tie text-slate-400 mr-1"></i> ${f.instructor}
+                                    </p>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                ${getStatusBadge(f.status)}
+                            </div>
+                        </div>
+
+                        <!-- Telemetry & Route Strip -->
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-xs mb-3">
+                            <div>
+                                <span class="block text-[10px] text-slate-400 uppercase font-semibold">Rute</span>
+                                <span class="font-mono font-semibold text-slate-800 dark:text-slate-200">${f.route}</span>
+                            </div>
+                            <div>
+                                <span class="block text-[10px] text-slate-400 uppercase font-semibold">ATD / Est</span>
+                                <span class="font-mono font-semibold text-slate-800 dark:text-slate-200">${f.atd || f.etd} (${f.duration}m)</span>
+                            </div>
+                            <div>
+                                <span class="block text-[10px] text-slate-400 uppercase font-semibold">ALT / SPD</span>
+                                <span class="font-mono font-semibold text-sky-600 dark:text-sky-400">${f.altitude} • ${f.speed}</span>
+                            </div>
+                            <div>
+                                <span class="block text-[10px] text-slate-400 uppercase font-semibold">Squawk / Fuel</span>
+                                <span class="font-mono font-semibold text-slate-800 dark:text-slate-200">${f.squawk} • ${f.fuel}</span>
+                            </div>
+                        </div>
+
+                        <!-- Mission & Progress -->
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="flex-1">
+                                <div class="flex items-center justify-between text-[11px] mb-1">
+                                    <span class="font-medium text-slate-600 dark:text-slate-300 truncate"><i class="fa-solid fa-crosshairs text-sky-500 mr-1"></i> ${f.mission}</span>
+                                    <span class="font-mono text-slate-500 ml-2">${f.progress}%</span>
+                                </div>
+                                <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                                    <div class="h-full bg-gradient-to-r from-sky-500 to-emerald-400 rounded-full transition-all duration-500" style="width: ${f.progress}%"></div>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-2 shrink-0">
+                                <button onclick="openBriefModal('${f.id}')" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors">
+                                    <i class="fa-regular fa-file-lines mr-1"></i> Brief
+                                </button>
+                                <button onclick="advanceFlightStatus('${f.id}', '${nextStatus}')" class="px-3.5 py-1.5 rounded-xl ${nextStatus === 'Landed' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-sky-600 hover:bg-sky-700'} text-white text-xs font-semibold shadow-sm transition-colors">
+                                    <i class="fa-solid ${nextIcon} mr-1"></i> ${nextLabel}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderRadar() {
+            const blipsGroup = document.getElementById('radar-blips');
+            const countEl = document.getElementById('radar-count');
+
+            // MODE 1: SIMULASI GLOBAL AVIATION
+            if (state.radarMode === 'sim') {
+                const activeFlights = state.flights.filter(f => ACTIVE_STATUSES.includes(f.status));
+                if (countEl) countEl.textContent = `${activeFlights.length} SIM TRACKS`;
+
+                blipsGroup.innerHTML = activeFlights.map(f => {
+                    const pos = f.radarPos || { x: 160, y: 160, hdg: 0 };
+                    const color = f.status === 'Airborne' ? '#34d399' : (f.status === 'Approach' ? '#38bdf8' : '#fbbf24');
+                    return `
+                        <g onclick="showRadarTelemetry('${f.id}')" class="cursor-pointer group">
+                            <circle cx="${pos.x}" cy="${pos.y}" r="10" fill="${color}" fill-opacity="0.18"/>
+                            <circle cx="${pos.x}" cy="${pos.y}" r="4" fill="${color}" stroke="#020617" stroke-width="1"/>
+                            <text x="${pos.x + 8}" y="${pos.y - 4}" fill="${color}" font-size="9" font-weight="bold" font-family="JetBrains Mono">${f.reg}</text>
+                            <text x="${pos.x + 8}" y="${pos.y + 6}" fill="#94a3b8" font-size="7.5" font-family="JetBrains Mono">${f.altitude}</text>
+                        </g>
+                    `;
+                }).join('');
+                return;
+            }
+
+            // MODE 2: LIVE ADS-B PUBLIK (GRATIS)
+            const center = RADAR_CENTERS[state.radarCenter] || RADAR_CENTERS.WIRR;
+            const fleetRegs = state.fleet.map(a => a.reg.replace('-', '').toUpperCase());
+
+            const visibleLive = state.liveAircraft
+                .map(ac => {
+                    const projected = projectLatLonToRadar(ac.lat, ac.lon, center.lat, center.lon);
+                    return { ...ac, ...projected };
+                })
+                .filter(ac => ac.distPx <= 142);
+
+            if (countEl) {
+                countEl.textContent = `${visibleLive.length} LIVE`;
+            }
+
+            if (visibleLive.length === 0) {
+                blipsGroup.innerHTML = `
+                    <text x="160" y="132" text-anchor="middle" fill="#64748b" font-size="9" font-family="JetBrains Mono">
+                        ${state.isFetchingLive ? 'MENGAMBIL SINYAL ADS-B...' : 'TIDAK ADA PESAWAT DALAM 40 NM'}
+                    </text>
+                `;
+                return;
+            }
+
+            blipsGroup.innerHTML = visibleLive.map((ac, idx) => {
+                const cleanCallsign = (ac.callsign || ac.hex || 'UNK').replace('-', '').toUpperCase();
+                const isOwnFleet = fleetRegs.includes(cleanCallsign);
+                const color = isOwnFleet ? '#fbbf24' : (ac.altFt > 0 ? '#34d399' : '#38bdf8');
+                const altLabel = ac.altFt > 0 ? `FL${String(Math.round(ac.altFt / 100)).padStart(3, '0')}` : 'GND';
+                const hdg = Number.isFinite(ac.track) ? ac.track : 0;
+
+                return `
+                    <g onclick="showLiveTelemetry('${ac.hex}')" class="cursor-pointer">
+                        <circle cx="${ac.x}" cy="${ac.y}" r="${isOwnFleet ? 11 : 7}" fill="${color}" fill-opacity="0.15"/>
+                        <g transform="translate(${ac.x}, ${ac.y}) rotate(${hdg})">
+                            <polygon points="0,-5 3.5,4 0,2 -3.5,4" fill="${color}" stroke="#020617" stroke-width="0.8"/>
+                        </g>
+                        <text x="${ac.x + 7}" y="${ac.y - 3}" fill="${color}" font-size="8" font-weight="bold" font-family="JetBrains Mono">${ac.callsign || ac.hex}</text>
+                        <text x="${ac.x + 7}" y="${ac.y + 5}" fill="#94a3b8" font-size="7" font-family="JetBrains Mono">${altLabel} ${ac.speedKt}KT</text>
+                    </g>
+                `;
+            }).join('');
+        }
+
+        // Konversi koordinat geografis (Lat/Lon) ke posisi piksel SVG Radar (cx=160, cy=160)
+        function projectLatLonToRadar(lat, lon, centerLat, centerLon) {
+            const dLatNm = (lat - centerLat) * 60;
+            const dLonNm = (lon - centerLon) * 60 * Math.cos(centerLat * Math.PI / 180);
+            const scale = 145 / RADAR_RANGE_NM;
+            const dx = dLonNm * scale;
+            const dy = -dLatNm * scale; // Utara mengarah ke atas (y mengecil)
+            return {
+                x: Math.round((160 + dx) * 10) / 10,
+                y: Math.round((160 + dy) * 10) / 10,
+                distPx: Math.sqrt(dx * dx + dy * dy)
+            };
+        }
+
+        // Ganti Mode Radar: Simulasi vs Live ADS-B
+        function setRadarMode(mode) {
+            state.radarMode = mode;
+            const btnSim = document.getElementById('btn-mode-sim');
+            const btnLive = document.getElementById('btn-mode-live');
+            const badge = document.getElementById('radar-mode-badge');
+            const btnRefresh = document.getElementById('btn-refresh-adsb');
+
+            if (state.liveTimer) {
+                clearInterval(state.liveTimer);
+                state.liveTimer = null;
+            }
+
+            if (mode === 'live') {
+                btnLive.className = 'px-2.5 py-1 rounded-md bg-emerald-600 text-white transition-colors flex items-center gap-1.5';
+                btnSim.className = 'px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition-colors';
+                badge.className = 'px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 font-mono text-[10px] font-semibold';
+                badge.textContent = 'LIVE ADS-B';
+                btnRefresh.classList.remove('hidden');
+
+                fetchLiveADSB(true);
+                // Auto-refresh tiap 15 detik agar ramah kuota API gratis
+                state.liveTimer = setInterval(() => fetchLiveADSB(false), 15000);
+            } else {
+                btnSim.className = 'px-2.5 py-1 rounded-md bg-sky-600 text-white transition-colors';
+                btnLive.className = 'px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition-colors flex items-center gap-1.5';
+                badge.className = 'px-2 py-1 rounded-lg bg-amber-500/15 text-amber-400 font-mono text-[10px] font-semibold';
+                badge.textContent = 'ADS-B SIM';
+                btnRefresh.classList.add('hidden');
+                document.getElementById('radar-subtitle').textContent = 'RNG: 40 NM • ALT: GND-FL100';
+                document.getElementById('radar-info').innerHTML = `
+                    <span class="text-slate-400 truncate">Klik pesawat di radar untuk detail telemetri.</span>
+                    <span class="font-mono text-sky-400 font-semibold shrink-0" id="radar-count">0 TRACKS</span>
+                `;
+                renderRadar();
+            }
+        }
+
+        function changeRadarCenter(icao) {
+            state.radarCenter = icao;
+            const center = RADAR_CENTERS[icao] || RADAR_CENTERS.WIRR;
+            document.getElementById('radar-title-text').textContent = `Radar Area (${icao})`;
+            document.getElementById('radar-center-label').textContent = icao;
+            if (state.radarMode === 'live') {
+                fetchLiveADSB(true);
+            } else {
+                renderRadar();
+            }
+        }
+
+        // Ambil data Live ADS-B Gratis: adsb.lol (utama) -> OpenSky Network (cadangan)
+        async function fetchLiveADSB(showFeedback = false) {
+            if (state.isFetchingLive || state.radarMode !== 'live') return;
+            state.isFetchingLive = true;
+
+            const icon = document.getElementById('refresh-adsb-icon');
+            if (icon) icon.classList.add('fa-spin');
+
+            const center = RADAR_CENTERS[state.radarCenter] || RADAR_CENTERS.WIRR;
+            let fetched = [];
+            let sourceName = '';
+
+            // 1. Coba adsb.lol Free Public API (v2)
+            try {
+                const urlAdsbLol = `https://api.adsb.lol/v2/lat/${center.lat}/lon/${center.lon}/dist/${RADAR_RANGE_NM}`;
+                const res = await fetch(urlAdsbLol);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                if (Array.isArray(data.ac)) {
+                    fetched = data.ac
+                        .filter(a => typeof a.lat === 'number' && typeof a.lon === 'number')
+                        .slice(0, 35) // Batasi 35 pesawat terdekat agar radar tetap rapi
+                        .map(a => ({
+                            hex: (a.hex || '').toUpperCase(),
+                            callsign: (a.flight || a.r || a.hex || '').trim(),
+                            reg: a.r || '',
+                            type: a.t || 'Aircraft',
+                            lat: a.lat,
+                            lon: a.lon,
+                            altFt: typeof a.alt_baro === 'number' ? Math.round(a.alt_baro) : 0,
+                            speedKt: typeof a.gs === 'number' ? Math.round(a.gs) : 0,
+                            track: typeof a.track === 'number' ? Math.round(a.track) : 0,
+                            squawk: a.squawk || '----'
+                        }));
+                    sourceName = 'adsb.lol';
+                }
+            } catch (err1) {
+                console.warn('adsb.lol tidak merespons, beralih ke OpenSky Network...', err1);
+
+                // 2. Fallback ke OpenSky Network Free Public API
+                try {
+                    const dDeg = RADAR_RANGE_NM / 60;
+                    const urlOpenSky = `https://opensky-network.org/api/states/all?lamin=${(center.lat - dDeg).toFixed(4)}&lomin=${(center.lon - dDeg).toFixed(4)}&lamax=${(center.lat + dDeg).toFixed(4)}&lomax=${(center.lon + dDeg).toFixed(4)}`;
+                    const res2 = await fetch(urlOpenSky);
+                    if (!res2.ok) throw new Error(`HTTP ${res2.status}`);
+                    const data2 = await res2.json();
+                    if (Array.isArray(data2.states)) {
+                        fetched = data2.states
+                            .filter(s => typeof s[6] === 'number' && typeof s[5] === 'number')
+                            .slice(0, 35)
+                            .map(s => ({
+                                hex: (s[0] || '').toUpperCase(),
+                                callsign: (s[1] || s[0] || '').trim(),
+                                reg: '',
+                                type: s[2] || 'Aircraft',
+                                lon: s[5],
+                                lat: s[6],
+                                altFt: typeof s[7] === 'number' ? Math.round(s[7] * 3.28084) : 0,
+                                speedKt: typeof s[9] === 'number' ? Math.round(s[9] * 1.94384) : 0,
+                                track: typeof s[10] === 'number' ? Math.round(s[10]) : 0,
+                                squawk: s[14] || '----'
+                            }));
+                        sourceName = 'OpenSky';
+                    }
+                } catch (err2) {
+                    console.error('Gagal mengambil data dari kedua API ADS-B:', err2);
+                    if (showFeedback) {
+                        showToast('Gagal memuat sinyal ADS-B gratis (rate limit/koneksi). Coba lagi beberapa saat.', 'error');
+                    }
+                }
+            } finally {
+                state.isFetchingLive = false;
+                if (icon) icon.classList.remove('fa-spin');
+            }
+
+            if (sourceName) {
+                state.liveAircraft = fetched;
+                state.liveSource = sourceName;
+                state.liveLastUpdated = getCurrentWIBTimeHHMM();
+                document.getElementById('radar-mode-badge').textContent = `LIVE • ${sourceName.toUpperCase()}`;
+                document.getElementById('radar-subtitle').textContent = `RNG: 40 NM • UPD: ${state.liveLastUpdated} WIB`;
+                if (showFeedback) {
+                    showToast(`Terhubung ke ${sourceName} (${fetched.length} pesawat terdeteksi di sekitar ${state.radarCenter}).`, 'success');
+                }
+            }
+            renderRadar();
+        }
+
+        function showLiveTelemetry(hex) {
+            const ac = state.liveAircraft.find(a => a.hex === hex);
+            if (!ac) return;
+            document.getElementById('radar-info').innerHTML = `
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="font-mono font-bold text-emerald-400 shrink-0">${ac.callsign || ac.hex}</span>
+                    <span class="text-slate-400 font-mono text-[11px] truncate">${ac.type} • SQK ${ac.squawk}</span>
+                </div>
+                <span class="font-mono text-sky-400 shrink-0">${ac.altFt.toLocaleString()} FT • ${ac.speedKt} KT</span>
+            `;
+        }
+
+        function showRadarTelemetry(id) {
+            const f = state.flights.find(item => item.id === id);
+            if (!f) return;
+            document.getElementById('radar-info').innerHTML = `
+                <div class="flex items-center gap-2">
+                    <span class="font-mono font-bold text-sky-400">${f.reg}</span>
+                    <span class="text-slate-300 truncate max-w-[140px]">${f.student}</span>
+                </div>
+                <span class="font-mono text-emerald-400">${f.altitude} • ${f.speed}</span>
+            `;
+        }
+
+        function renderPlans() {
+            const tbody = document.getElementById('plans-table-body');
+            const search = (document.getElementById('search-plans')?.value || '').toLowerCase();
+            const progFilter = document.getElementById('filter-program')?.value || 'ALL';
+            const statusFilter = document.getElementById('filter-plan-status')?.value || 'ALL';
+
+            let list = state.flights.filter(f => PLAN_STATUSES.includes(f.status));
+
+            if (progFilter !== 'ALL') list = list.filter(f => f.program === progFilter);
+            if (statusFilter !== 'ALL') list = list.filter(f => f.status === statusFilter);
+            if (search) {
+                list = list.filter(f =>
+                    f.student.toLowerCase().includes(search) ||
+                    f.reg.toLowerCase().includes(search) ||
+                    f.instructor.toLowerCase().includes(search) ||
+                    f.route.toLowerCase().includes(search) ||
+                    f.mission.toLowerCase().includes(search)
+                );
+            }
+
+            if (list.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="py-10 text-center text-slate-400">
+                            <i class="fa-regular fa-calendar-xmark text-2xl mb-2 block"></i>
+                            Tidak ada flight plan siswa yang sesuai filter.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = list.map(f => `
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                    <td class="py-3.5 px-4">
+                        <div class="font-mono font-bold text-slate-900 dark:text-white">${f.reg}</div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400">${f.aircraftType}</div>
+                    </td>
+                    <td class="py-3.5 px-4">
+                        <div class="font-semibold text-slate-800 dark:text-slate-100">${f.student}</div>
+                        <div class="mt-0.5">${getProgramBadge(f.program)}</div>
+                    </td>
+                    <td class="py-3.5 px-4">
+                        <div class="text-slate-700 dark:text-slate-300 font-medium">${f.instructor}</div>
+                        <div class="text-xs font-mono text-slate-400">${f.rules} • Fuel ${f.fuel}</div>
+                    </td>
+                    <td class="py-3.5 px-4">
+                        <div class="font-mono text-xs font-semibold text-sky-600 dark:text-sky-400">${f.route}</div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${f.mission}</div>
+                    </td>
+                    <td class="py-3.5 px-4 font-mono">
+                        <div class="font-semibold text-slate-800 dark:text-slate-200">${f.etd} WIB</div>
+                        <div class="text-xs text-slate-400">${f.duration} menit</div>
+                    </td>
+                    <td class="py-3.5 px-4">
+                        ${getStatusBadge(f.status)}
+                    </td>
+                    <td class="py-3.5 px-4 text-right">
+                        <div class="inline-flex items-center gap-1.5">
+                            <button onclick="dispatchFlight('${f.id}')" title="Dispatch ke Penerbangan Aktif" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors">
+                                <i class="fa-solid fa-paper-plane mr-1"></i> Dispatch
+                            </button>
+                            <button onclick="openBriefModal('${f.id}')" title="Lihat Briefing" class="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">
+                                <i class="fa-regular fa-eye"></i>
+                            </button>
+                            <button onclick="openPlanModal('${f.id}')" title="Edit Plan" class="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-sky-600 dark:text-sky-400">
+                                <i class="fa-regular fa-pen-to-square"></i>
+                            </button>
+                            <button onclick="confirmDeleteFlight('${f.id}')" title="Hapus Plan" class="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-rose-500">
+                                <i class="fa-regular fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function renderFleetAndInstructors() {
+            const fleetGrid = document.getElementById('fleet-grid');
+            const activeFlights = state.flights.filter(f => ACTIVE_STATUSES.includes(f.status));
+
+            fleetGrid.innerHTML = state.fleet.map(a => {
+                const currentFlight = activeFlights.find(f => f.reg === a.reg);
+                let statusBadge = '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">Available</span>';
+                if (a.maintenance) {
+                    statusBadge = '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300">Maintenance</span>';
+                } else if (currentFlight) {
+                    statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300">${currentFlight.status}</span>`;
+                }
+
+                const remaining = (a.nextCheck - a.hobbs).toFixed(1);
+
+                return `
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between gap-3">
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <span class="font-mono text-lg font-bold text-slate-900 dark:text-white">${a.reg}</span>
+                                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">${a.type}</p>
+                            </div>
+                            ${statusBadge}
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs">
+                            <div>
+                                <span class="text-[10px] text-slate-400 uppercase block">Hobbs Time</span>
+                                <span class="font-mono font-bold text-slate-700 dark:text-slate-200">${a.hobbs.toFixed(1)} hrs</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] text-slate-400 uppercase block">Next Inspection</span>
+                                <span class="font-mono font-bold ${remaining < 5 ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}">${remaining} hrs</span>
+                            </div>
+                        </div>
+                        ${currentFlight ? `<p class="text-xs text-sky-600 dark:text-sky-400 font-medium"><i class="fa-solid fa-plane-up mr-1"></i> Digunakan oleh ${currentFlight.student}</p>` : `<p class="text-xs text-slate-400">${a.maintenance ? 'Sedang 50-Hour Inspection di Hangar 2' : 'Siap di Apron WIRR'}</p>`}
+                    </div>
+                `;
+            }).join('');
+
+            const instList = document.getElementById('instructors-list');
+            instList.innerHTML = state.instructors.filter(i => i.name !== 'SOLO FLIGHT').map(inst => {
+                const activeF = activeFlights.find(f => f.instructor === inst.name);
+                return `
+                    <div class="p-4 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 text-sky-600 dark:text-sky-400 flex items-center justify-center font-bold text-xs">
+                                ${inst.name.split(' ')[1]?.substring(0,2).toUpperCase() || 'FI'}
+                            </div>
+                            <div>
+                                <p class="text-sm font-semibold text-slate-900 dark:text-white">${inst.name}</p>
+                                <p class="text-[11px] font-mono text-slate-500 dark:text-slate-400">${inst.license} • ${inst.rating}</p>
+                            </div>
+                        </div>
+                        ${activeF 
+                            ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300">In Flight (${activeF.reg})</span>`
+                            : `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">Standby</span>`
+                        }
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderLogbook() {
+            const tbody = document.getElementById('logbook-table-body');
+            const completed = state.flights.filter(f => f.status === 'Landed');
+
+            if (completed.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-10 text-center text-slate-400">Belum ada penerbangan selesai yang tercatat.</td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = completed.map(f => `
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                    <td class="py-3.5 px-4 font-mono font-bold text-slate-900 dark:text-white">
+                        ${f.reg} <span class="block text-[11px] font-sans font-normal text-slate-400">${f.aircraftType}</span>
+                    </td>
+                    <td class="py-3.5 px-4 font-medium text-slate-800 dark:text-slate-200">
+                        ${f.student} <span class="ml-1">${getProgramBadge(f.program)}</span>
+                    </td>
+                    <td class="py-3.5 px-4 text-slate-600 dark:text-slate-300">${f.instructor}</td>
+                    <td class="py-3.5 px-4">
+                        <span class="font-mono text-xs font-semibold text-sky-600 dark:text-sky-400">${f.route}</span>
+                        <span class="block text-xs text-slate-500">${f.mission}</span>
+                    </td>
+                    <td class="py-3.5 px-4 font-mono text-xs text-slate-700 dark:text-slate-300">
+                        ATD: ${f.atd || f.etd}<br>ATA: ${f.ata || '-'}
+                    </td>
+                    <td class="py-3.5 px-4 font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                        ${f.duration} min
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // ==========================================
+        // 6. FLIGHT OPERATIONS ACTIONS
+        // ==========================================
+        function dispatchFlight(id) {
+            const flight = state.flights.find(f => f.id === id);
+            if (!flight) return;
+
+            flight.status = 'Pre-Flight';
+            flight.atd = getCurrentWIBTimeHHMM();
+            flight.progress = 5;
+            flight.altitude = 'GND';
+            flight.speed = '0 KT';
+            flight.radarPos = { x: 160, y: 160, hdg: 240 };
+
+            saveState();
+            renderAll();
+            showToast(`${flight.reg} (${flight.student}) berhasil di-dispatch ke Penerbangan Aktif!`, 'success');
+            switchTab('active');
+        }
+
+        function advanceFlightStatus(id, nextStatus) {
+            const flight = state.flights.find(f => f.id === id);
+            if (!flight) return;
+
+            flight.status = nextStatus;
+
+            if (nextStatus === 'Taxiing') {
+                flight.atd = flight.atd || getCurrentWIBTimeHHMM();
+                flight.progress = 12;
+                flight.altitude = 'GND';
+                flight.speed = '14 KT';
+                flight.radarPos = { x: 168, y: 154, hdg: 240 };
+            } else if (nextStatus === 'Airborne') {
+                flight.atd = getCurrentWIBTimeHHMM();
+                flight.progress = 45;
+                flight.altitude = flight.rules === 'IFR' ? '5,500 FT' : '3,500 FT';
+                flight.speed = flight.aircraftType.includes('Piper') ? '135 KT' : '108 KT';
+                // Randomize training area radar coordinates
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 55 + Math.random() * 55;
+                flight.radarPos = {
+                    x: Math.round(160 + Math.cos(angle) * dist),
+                    y: Math.round(160 + Math.sin(angle) * dist),
+                    hdg: Math.round(Math.random() * 360)
+                };
+            } else if (nextStatus === 'Approach') {
+                flight.progress = 85;
+                flight.altitude = '1,800 FT';
+                flight.speed = '85 KT';
+                flight.radarPos = { x: 125, y: 175, hdg: 60 };
+            } else if (nextStatus === 'Landed') {
+                flight.ata = getCurrentWIBTimeHHMM();
+                flight.progress = 100;
+                flight.altitude = 'GND';
+                flight.speed = '0 KT';
+            }
+
+            saveState();
+            renderAll();
+            showToast(`Status ${flight.reg} diperbarui menjadi ${nextStatus}.`, nextStatus === 'Landed' ? 'success' : 'info');
+        }
+
+        // ==========================================
+        // 7. MODAL FORM: CREATE & EDIT FLIGHT PLAN
+        // ==========================================
+        function populateFormDropdowns() {
+            const acSelect = document.getElementById('input-aircraft');
+            acSelect.innerHTML = state.fleet.map(a =>
+                `<option value="${a.reg}|${a.type}" ${a.maintenance ? 'disabled' : ''}>${a.reg} — ${a.type} ${a.maintenance ? '(Maintenance)' : ''}</option>`
+            ).join('');
+
+            const instSelect = document.getElementById('input-instructor');
+            instSelect.innerHTML = state.instructors.map(i =>
+                `<option value="${i.name}">${i.name} (${i.license})</option>`
+            ).join('');
+        }
+
+        function openPlanModal(editId = null) {
+            populateFormDropdowns();
+            const form = document.getElementById('plan-form');
+            form.reset();
+
+            if (editId) {
+                const f = state.flights.find(item => item.id === editId);
+                if (!f) return;
+                document.getElementById('modal-title').textContent = `Edit Flight Plan — ${f.reg}`;
+                document.getElementById('plan-id').value = f.id;
+                document.getElementById('input-student').value = f.student;
+                document.getElementById('input-program').value = f.program;
+                document.getElementById('input-aircraft').value = `${f.reg}|${f.aircraftType}`;
+                document.getElementById('input-instructor').value = f.instructor;
+                document.getElementById('input-route').value = f.route;
+                document.getElementById('input-rules').value = f.rules;
+                document.getElementById('input-etd').value = f.etd;
+                document.getElementById('input-duration').value = f.duration;
+                document.getElementById('input-fuel').value = f.fuel;
+                document.getElementById('input-mission').value = f.mission;
+                document.getElementById('input-status').value = f.status;
+                document.getElementById('input-remarks').value = f.remarks || '';
+            } else {
+                document.getElementById('modal-title').textContent = 'Buat Flight Plan Siswa';
+                document.getElementById('plan-id').value = '';
+                document.getElementById('input-etd').value = getCurrentWIBTimeHHMM();
+            }
+
+            const modal = document.getElementById('plan-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closePlanModal() {
+            const modal = document.getElementById('plan-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function handlePlanSubmit(e) {
+            e.preventDefault();
+            const id = document.getElementById('plan-id').value;
+            const [reg, aircraftType] = document.getElementById('input-aircraft').value.split('|');
+
+            const flightData = {
+                id: id || 'FL-' + Math.floor(1000 + Math.random() * 9000),
+                reg,
+                aircraftType,
+                student: document.getElementById('input-student').value.trim(),
+                program: document.getElementById('input-program').value,
+                instructor: document.getElementById('input-instructor').value,
+                route: document.getElementById('input-route').value.trim().toUpperCase(),
+                rules: document.getElementById('input-rules').value,
+                etd: document.getElementById('input-etd').value,
+                atd: document.getElementById('input-status').value === 'Pre-Flight' ? getCurrentWIBTimeHHMM() : '',
+                ata: '',
+                duration: parseInt(document.getElementById('input-duration').value, 10) || 90,
+                fuel: document.getElementById('input-fuel').value.trim() || '04:00',
+                mission: document.getElementById('input-mission').value.trim(),
+                status: document.getElementById('input-status').value,
+                squawk: String(Math.floor(4000 + Math.random() * 900)),
+                altitude: 'GND',
+                speed: '0 KT',
+                progress: document.getElementById('input-status').value === 'Pre-Flight' ? 5 : 0,
+                radarPos: { x: 160, y: 160, hdg: 0 },
+                remarks: document.getElementById('input-remarks').value.trim()
+            };
+
+            if (id) {
+                const idx = state.flights.findIndex(f => f.id === id);
+                if (idx !== -1) state.flights[idx] = { ...state.flights[idx], ...flightData };
+                showToast(`Flight Plan ${reg} berhasil diperbarui.`, 'success');
+            } else {
+                state.flights.unshift(flightData);
+                showToast(`Flight Plan baru untuk ${flightData.student} berhasil dibuat.`, 'success');
+            }
+
+            saveState();
+            closePlanModal();
+            renderAll();
+
+            if (flightData.status === 'Pre-Flight') {
+                switchTab('active');
+            } else {
+                switchTab('plans');
+            }
+        }
+
+        // ==========================================
+        // 8. BRIEFING MODAL & CLIPBOARD COPY
+        // ==========================================
+        function openBriefModal(id) {
+            const f = state.flights.find(item => item.id === id);
+            if (!f) return;
+
+            state.briefTextCache =
+`GLOBAL AVIATION — FLIGHT DISPATCH BRIEFING
+==========================================
+ID Flight   : ${f.id}
+Registrasi  : ${f.reg} (${f.aircraftType})
+Siswa Pilot : ${f.student} [${f.program}]
+Instruktur  : ${f.instructor}
+Rute / Rules: ${f.route} (${f.rules})
+Misi Latihan: ${f.mission}
+ETD / Durasi: ${f.etd} WIB (${f.duration} menit)
+Fuel / Endur: ${f.fuel} | Squawk: ${f.squawk}
+Status      : ${f.status}
+Remarks     : ${f.remarks || '-'}`;
+
+            document.getElementById('brief-content').innerHTML = `
+                <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+                    <div>
+                        <span class="font-mono text-xl font-bold text-slate-900 dark:text-white">${f.reg}</span>
+                        <span class="block text-xs text-slate-500">${f.aircraftType}</span>
+                    </div>
+                    ${getStatusBadge(f.status)}
+                </div>
+                <div class="grid grid-cols-2 gap-3 text-xs">
+                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                        <span class="text-slate-400 block mb-0.5">Siswa Pilot</span>
+                        <span class="font-bold text-slate-800 dark:text-slate-100">${f.student} (${f.program})</span>
+                    </div>
+                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                        <span class="text-slate-400 block mb-0.5">Flight Instructor</span>
+                        <span class="font-bold text-slate-800 dark:text-slate-100">${f.instructor}</span>
+                    </div>
+                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                        <span class="text-slate-400 block mb-0.5">Rute & Rules</span>
+                        <span class="font-mono font-bold text-sky-600 dark:text-sky-400">${f.route} (${f.rules})</span>
+                    </div>
+                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                        <span class="text-slate-400 block mb-0.5">Jadwal & Fuel</span>
+                        <span class="font-mono font-bold text-slate-800 dark:text-slate-100">${f.etd} WIB • ${f.duration}m • ${f.fuel}</span>
+                    </div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs">
+                    <span class="text-slate-400 block mb-0.5">Misi Latihan</span>
+                    <span class="font-semibold text-slate-800 dark:text-slate-100">${f.mission}</span>
+                </div>
+                <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 text-xs">
+                    <span class="text-amber-700 dark:text-amber-400 font-semibold block mb-0.5"><i class="fa-solid fa-circle-info mr-1"></i> Catatan Dispatch</span>
+                    <span class="text-slate-700 dark:text-slate-300">${f.remarks || 'Tidak ada catatan khusus.'}</span>
+                </div>
+            `;
+
+            const modal = document.getElementById('brief-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeBriefModal() {
+            const modal = document.getElementById('brief-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function copyBriefText() {
+            const textarea = document.createElement('textarea');
+            textarea.value = state.briefTextCache;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Flight Dispatch Briefing disalin ke clipboard!', 'success');
+            } catch (err) {
+                showToast('Gagal menyalin teks briefing.', 'error');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // ==========================================
+        // 9. CUSTOM CONFIRMATION, DELETE & EXPORT
+        // ==========================================
+        let confirmCallback = null;
+
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            confirmCallback = onConfirm;
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            confirmCallback = null;
+        }
+
+        document.getElementById('confirm-yes-btn').addEventListener('click', () => {
+            if (typeof confirmCallback === 'function') confirmCallback();
+            closeConfirmModal();
+        });
+
+        function confirmDeleteFlight(id) {
+            const f = state.flights.find(item => item.id === id);
+            if (!f) return;
+            openConfirmModal(
+                'Hapus Flight Plan?',
+                `Rencana penerbangan ${f.reg} untuk ${f.student} akan dihapus permanen.`,
+                () => {
+                    state.flights = state.flights.filter(item => item.id !== id);
+                    saveState();
+                    renderAll();
+                    showToast('Flight Plan berhasil dihapus.', 'info');
+                }
+            );
+        }
+
+        function openResetConfirm() {
+            openConfirmModal(
+                'Reset Data Demo?',
+                'Semua perubahan akan dikembalikan ke data operasional demo Global Aviation.',
+                () => {
+                    state.flights = JSON.parse(JSON.stringify(DEFAULT_FLIGHTS));
+                    saveState();
+                    renderAll();
+                    showToast('Data demo berhasil dikembalikan.', 'success');
+                }
+            );
+        }
+
+        function exportLogbookCSV() {
+            const completed = state.flights.filter(f => f.status === 'Landed');
+            if (completed.length === 0) {
+                showToast('Belum ada data logbook untuk diekspor.', 'error');
+                return;
+            }
+            const headers = ['ID', 'Registrasi', 'Pesawat', 'Siswa', 'Program', 'Instruktur', 'Rute', 'Misi', 'ATD', 'ATA', 'Durasi(Menit)'];
+            const rows = completed.map(f => [
+                f.id, f.reg, `"${f.aircraftType}"`, `"${f.student}"`, f.program, `"${f.instructor}"`,
+                `"${f.route}"`, `"${f.mission}"`, f.atd || f.etd, f.ata || '-', f.duration
+            ]);
+            const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement('a');
+            link.setAttribute('href', encodedUri);
+            link.setAttribute('download', `Global_Aviation_Logbook_${new Date().toISOString().slice(0,10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('File CSV Logbook berhasil diunduh.', 'success');
+        }
+
+        // ==========================================
+        // 10. TOAST NOTIFICATIONS
+        // ==========================================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-900 dark:bg-sky-600 text-white'
+            };
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-exclamation',
+                info: 'fa-circle-info'
+            };
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-xs font-semibold ${colors[type]} transition-all duration-300`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type]}"></i><span>${message}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(10px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // ==========================================
+        // 11. BOOTSTRAP APPLICATION
+        // ==========================================
+        window.onload = function () {
+            initTheme();
+            loadState();
+            updateClocks();
+            setInterval(updateClocks, 1000);
+            renderAll();
+
+            // Subtle live simulation: gently increment progress of Airborne flights every 15s
+            setInterval(() => {
+                let changed = false;
+                state.flights.forEach(f => {
+                    if (f.status === 'Airborne' && f.progress < 82) {
+                        f.progress += 1;
+                        changed = true;
+                    }
+                });
+                if (changed && state.currentTab === 'active') {
+                    renderActiveFlights();
+                }
+            }, 15000);
+        };
+    </script>
+</body>
+</html>
