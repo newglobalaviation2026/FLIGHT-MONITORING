@@ -1,6 +1,20 @@
 <!DOCTYPE html>
 <html lang="id" class="light">
 <head>
+<!-- GA_FRESH_OPEN_V1: network-fresh top-level entry, preserving all app/session parameters. -->
+<script>
+(function(){
+  if(window.top!==window.self||navigator.onLine===false)return;
+  try{
+    const u=new URL(location.href), key='_ga_fresh';
+    if(u.searchParams.has(key)){u.searchParams.delete(key);history.replaceState(history.state,'',u.href);return;}
+    if(u.searchParams.has('attendance_sso'))return;
+    u.searchParams.set(key,Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
+    location.replace(u.href);
+  }catch(e){console.warn('Fresh navigation unavailable',e);}
+})();
+</script>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Global Aviation — Flight Operations & Student Flight Plan</title>
@@ -2223,5 +2237,45 @@
             }
         };
     </script>
+
+<!-- GA_MOBILE_BACK_V1: retain the shared session and confirm before leaving. -->
+<script>
+(function(){
+ if(window.top!==window.self)return;
+ const KEY='gaMobileExitGuardV1',target="../Crew-Room/";
+ let leaving=false,active=false,prompt=null,previousFocus=null;
+ function arm(activated){
+   if(leaving)return;
+   try{const state=history.state&&typeof history.state==='object'?history.state:{};
+     if(state[KEY]==='guard'&&(!activated||state.gaActivated))return;
+     history.replaceState({...state,[KEY]:'base',gaActivated:!!activated},'',location.href);
+     history.pushState({...state,[KEY]:'guard',gaActivated:!!activated},'',location.href);
+   }catch(e){console.warn('Mobile back guard unavailable',e);}
+ }
+ function hide(){if(prompt?.open){prompt.close();}if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});previousFocus=null;}
+ function exit(){
+   const allowed=typeof window.gaBeforeMobileExit!=='function'||window.gaBeforeMobileExit()!==false;if(!allowed){hide();return;}
+   leaving=true;hide();location.replace(new URL(target,location.href).href);
+ }
+ function show(){
+   if(leaving||prompt?.open)return;
+   if(!prompt){
+     prompt=document.createElement('dialog');prompt.id='gaMobileExitDialog';prompt.setAttribute('aria-labelledby','gaMobileExitTitle');prompt.setAttribute('aria-describedby','gaMobileExitText');
+     prompt.style.cssText='position:fixed;inset:0;margin:auto;padding:22px;border:1px solid #b79a60;border-radius:16px;width:min(390px,calc(100vw - 32px));max-width:calc(100vw - 32px);background:#fff;color:#202126;font:14px/1.5 system-ui;box-shadow:0 15px 65px #0005;z-index:2147483647';
+     prompt.innerHTML='<h2 id="gaMobileExitTitle" style="font:700 20px system-ui;margin:0 0 10px">Keluar dari aplikasi?</h2><p id="gaMobileExitText" style="margin:0 0 20px">Perubahan yang belum disimpan dapat hilang. Sesi login tetap aktif.</p><div style="display:flex;justify-content:flex-end;gap:10px"><button type="button" data-stay style="padding:11px 16px;border:1px solid #ccc;border-radius:9px;background:#fff;color:#222;font:600 14px system-ui">Tetap di sini</button><button type="button" data-exit style="padding:11px 16px;border:1px solid #b79a60;border-radius:9px;background:#d7b779;color:#222;font:700 14px system-ui">Keluar</button></div>';
+     const style=document.createElement('style');style.textContent='#gaMobileExitDialog::backdrop{background:#101820a8}@media print{#gaMobileExitDialog{display:none!important}}';document.head.append(style);document.body.append(prompt);
+     prompt.querySelector('[data-stay]').onclick=hide;prompt.querySelector('[data-exit]').onclick=exit;prompt.addEventListener('cancel',e=>{e.preventDefault();hide()});
+   }
+   previousFocus=document.activeElement;
+   if(typeof prompt.showModal==='function'){try{prompt.showModal();prompt.querySelector('[data-stay]').focus();return;}catch(e){}}
+   if(confirm('Keluar dari aplikasi? Perubahan yang belum disimpan dapat hilang.'))exit();
+ }
+ function activate(e){if(active||!e.isTrusted)return;active=true;arm(true);}
+ arm(!!navigator.userActivation?.hasBeenActive);
+ ['click','touchend','keydown'].forEach(k=>window.addEventListener(k,activate,{capture:true,passive:true}));
+ window.addEventListener('popstate',()=>{if(leaving)return;arm(true);show();});
+ window.addEventListener('pageshow',e=>{if(e.persisted){leaving=false;hide();arm(active);}});
+})();
+</script>
 </body>
 </html>
