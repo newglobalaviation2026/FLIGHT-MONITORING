@@ -175,7 +175,7 @@ document.addEventListener('click',event=>{
             <!-- Brand Header -->
             <div class="p-5 flex items-center justify-between border-b border-slate-800">
                 <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
+                    <div id="gaOperationalMark" class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
                         <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
                         </svg>
@@ -2426,6 +2426,16 @@ try{
  const cfg={apiKey:"AIzaSyDiSjYP1qJ3V4hzdgi6j569N2qJJCIMGlc",authDomain:"e-project-aviation.firebaseapp.com",projectId:"e-project-aviation",storageBucket:"e-project-aviation.firebasestorage.app",messagingSenderId:"1088018913837",appId:"1:1088018913837:web:a58f895e528b9244de76a4"};
  const app=getApps().find(a=>a.name==='skyops-crew-sso')||initializeApp(cfg,'skyops-crew-sso');
  const auth=getAuth(app),db=getFirestore(app);
+// Shared operational logo. Read-only: never writes branding or operational records.
+function createGAOperationalLogo({watch,read,onChange=()=>{}}){
+  let logo='',rev=-1;
+  function accept(s){const data=(typeof s.exists==='function'?s.exists():s.exists)?s.data():null;const nextRev=data?.rev??0;if(!Number.isInteger(nextRev)||nextRev<rev)return;const v=data?.logo;const next=typeof v==='string'&&v.length<=200000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v)?v:'';rev=nextRev;if(next!==logo){logo=next;onChange();}}
+  try{watch(s=>{if(!s.metadata?.fromCache&&!s.metadata?.hasPendingWrites)accept(s)},()=>{});}catch{}
+  return Object.freeze({logoOr:fallback=>logo||fallback||'',async freshLogo(fallback=''){try{accept(await read());}catch{}return logo||fallback;}});
+}
+ const gaMark=document.getElementById('gaOperationalMark'),gaFallback=gaMark.innerHTML,gaOpsRef=doc(db,'gaConsecutiveSettings','branding');
+ let gaOpsBrand;gaOpsBrand=createGAOperationalLogo({watch:(next,err)=>onSnapshot(gaOpsRef,{includeMetadataChanges:true},next,err),read:async()=>{throw Error('Live listener only')},onChange:()=>{const logo=gaOpsBrand.logoOr('');if(!logo){gaMark.innerHTML=gaFallback;return}const img=document.createElement('img');img.src=logo;img.alt='Global Aviation logo';img.style.cssText='width:100%;height:100%;object-fit:contain';gaMark.replaceChildren(img);}});
+
  window.gaMountLegacyLicenseGuard({watchAuth:fn=>auth.onAuthStateChanged(fn),watchLicense:(next,err)=>onSnapshot(doc(db,'skyopsSubscription','license'),{includeMetadataChanges:true},next,err),requireSession:true});
  delete document.documentElement.dataset.gaLicensePending;document.getElementById('ga-license-bootstrap').remove();
 }catch(e){document.getElementById('ga-license-boot-status').textContent='Unable to verify subscription. Please return to Crew Room.';}
