@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="id" class="light">
 <head>
+<script src="../Crew-Room/subscription-legacy-guard.js?v=ga-20261228-v1"></script>
+<style>html[data-ga-license-pending] body>:not(#ga-license-bootstrap){visibility:hidden}#ga-license-bootstrap{position:fixed;inset:0;background:#141210;color:#e6c97d;display:grid;align-content:center;justify-items:center;gap:12px;font:16px system-ui;z-index:2147483647;text-align:center;padding:24px}#ga-license-bootstrap a{color:#e6c97d;text-decoration:underline}</style><script>document.documentElement.dataset.gaLicensePending='1'</script>
+
 <style id="ga-native-fade-v2">
 @view-transition{navigation:auto}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:140ms;animation-timing-function:ease-out}
@@ -2413,6 +2416,19 @@ window.gaReleaseSafeToReload=(visible)=>{try{return !!(visible('tab-active')&&!v
  setInterval(()=>{void check();apply()},3000);
  void check(true);
 })();
+</script>
+<div id="ga-license-bootstrap"><strong id="ga-license-boot-status">Verifying access…</strong><a href="../Crew-Room/">Return to Crew Room</a></div>
+<script type="module">
+try{
+ const {getApps,initializeApp}=await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js');
+ const {getAuth}=await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js');
+ const {getFirestore,doc,onSnapshot}=await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+ const cfg={apiKey:"AIzaSyDiSjYP1qJ3V4hzdgi6j569N2qJJCIMGlc",authDomain:"e-project-aviation.firebaseapp.com",projectId:"e-project-aviation",storageBucket:"e-project-aviation.firebasestorage.app",messagingSenderId:"1088018913837",appId:"1:1088018913837:web:a58f895e528b9244de76a4"};
+ const app=getApps().find(a=>a.name==='skyops-crew-sso')||initializeApp(cfg,'skyops-crew-sso');
+ const auth=getAuth(app),db=getFirestore(app);
+ window.gaMountLegacyLicenseGuard({watchAuth:fn=>auth.onAuthStateChanged(fn),watchLicense:(next,err)=>onSnapshot(doc(db,'skyopsSubscription','license'),{includeMetadataChanges:true},next,err),requireSession:true});
+ delete document.documentElement.dataset.gaLicensePending;document.getElementById('ga-license-bootstrap').remove();
+}catch(e){document.getElementById('ga-license-boot-status').textContent='Unable to verify subscription. Please return to Crew Room.';}
 </script>
 </body>
 </html>
